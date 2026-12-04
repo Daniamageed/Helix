@@ -1,0 +1,5 @@
+requests
+fastapi
+uvicorn
+# Only if you use PostgreSQL instead of SQLite:
+# psycopg2-binary
