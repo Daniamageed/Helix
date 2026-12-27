@@ -1,0 +1,122 @@
+# التشغيل والإعداد
+
+وصف المشروع في [README](../README.md). كل الأوامر من المجلد الرئيسي للمشروع.
+
+## التشغيل المحلي
+
+المتطلبات: Python 3.12 أو أحدث (مُختبَر على 3.14)، Node.js 20.19 أو أحدث، Docker Desktop. الأوامر لـ PowerShell من مجلد المشروع.
+
+**التجهيز (مرة واحدة)**
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+Copy-Item .env.example .env      # ثم ضع JWT_SECRET و GEMINI_API_KEY
+docker compose up -d --wait
+.venv\Scripts\alembic upgrade head
+.venv\Scripts\python catalog.py  # أسماء الأدوية من RxNorm
+npm --prefix frontend install
+```
+
+**التشغيل (ثلاث نوافذ)**
+
+```powershell
+.venv\Scripts\uvicorn api:app --port 8000
+```
+```powershell
+.venv\Scripts\python worker.py
+```
+```powershell
+npm --prefix frontend run dev
+```
+
+افتح http://localhost:3000 وأنشئ حسابًا. في وضع التطوير لا يُرسل البريد فعليًا: افتح http://localhost:3000/test-inbox واضغط رابط التأكيد (الرسائل محفوظة في `dev_outbox/`، ولا توجد هذه الصفحة في نسخة النشر). لإرسال بريد حقيقي ضع `EMAIL_BACKEND=smtp` مع بيانات SMTP.
+
+## نقل البيانات القديمة (medicine.db)
+
+أنشئ حسابًا وأكّد بريده أولًا. الملف القديم يُفتح للقراءة فقط ولا يتغير.
+
+```powershell
+.venv\Scripts\python import_sqlite.py --email you@example.com
+```
+```powershell
+.venv\Scripts\python import_sqlite.py --email you@example.com --apply
+```
+
+الأمر الأول معاينة فقط. تُطلب موافقة مشاركة الملف الصحي مع الذكاء الاصطناعي من جديد بعد النقل.
+
+## إعداد Gemini
+
+1. أنشئ مفتاحًا من https://aistudio.google.com/apikey وضعه في `GEMINI_API_KEY`. يبقى في الخادم فقط.
+2. النموذج هو `GEMINI_MODEL=gemini-3.6-flash`. إذا أجاب نموذج غيره (تحوّل Google أحيانًا طلبات الإصدارات القديمة) يسجّل الخادم اسمه.
+3. بيانات المفاتيح المجانية قد تستخدمها Google لتحسين منتجاتها. استخدم مفتاحًا مدفوعًا مع بيانات مرضى حقيقية.
+
+إذا تعطل Gemini أو تأخر أكثر من 30 ثانية (`GEMINI_TIMEOUT_SECONDS`) يجيب المساعد من المعلومات المحفوظة ويوضح ذلك.
+
+## إعداد واتساب (الواجهة الرسمية من Meta فقط)
+
+1. من https://developers.facebook.com أنشئ تطبيقًا من نوع Business وأضف WhatsApp.
+2. ضع في `.env`: ‏`WHATSAPP_PHONE_NUMBER_ID` و`WHATSAPP_ACCESS_TOKEN` (رمز دائم من System User) و`WHATSAPP_APP_SECRET`.
+3. أنشئ القوالب وانتظر الموافقة عليها، بالإنجليزية (`en_US`) والعربية (`ar`):
+
+   | الاسم | النوع | النص |
+   |---|---|---|
+   | `medication_reminder` | Utility | `It's time to take your {{1}}. Scheduled time: {{2}}. Please follow your prescribed instructions.` |
+   | `healix_verification_code` | Authentication | قالب Meta الجاهز مع زر Copy code |
+
+4. اختر قيمة عشوائية لـ `WHATSAPP_WEBHOOK_VERIFY_TOKEN`، ثم سجّل في Meta العنوان `https://<نطاقك>/api/webhooks/whatsapp` واشترك في `messages`. يحتاج هذا إلى عنوان HTTPS عام؛ بدونه تُرسل الرسائل لكن لا تصل حالة التسليم ولا أوامر الإيقاف.
+5. أعد تشغيل الـ API والـ worker.
+
+لا تُرسل رسالة إلا بعد تأكيد الرقم وموافقة المستخدم. «sent» تعني أن Meta استلمت الرسالة، و«delivered» أنها وصلت. لا يمكن ضمان الوصول في الدقيقة نفسها. وإذا انقطع الاتصال أثناء الإرسال ولم يُعرف مصير الرسالة فلا يُعاد إرسالها، لأن تذكيرًا مكررًا قد يسبب جرعة مضاعفة.
+
+## الاختبارات
+
+```powershell
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest
+```
+```powershell
+npm --prefix frontend run typecheck
+npm --prefix frontend run check:i18n
+```
+```powershell
+Set-Location frontend; npx playwright test; Set-Location ..
+```
+
+تعمل الاختبارات على قواعد بيانات مؤقتة ومع خوادم بديلة لـ Gemini وواتساب. لا تُرسل أي رسالة حقيقية. اختبارات Playwright تستخدم متصفح Edge المثبت.
+
+## اختبار الضغط
+
+```powershell
+python -m venv .venv-load
+.venv-load\Scripts\python -m pip install -r loadtest\requirements.txt
+.venv\Scripts\python loadtest\run.py --locust .venv-load\Scripts\locust.exe
+```
+
+يستخدم قاعدة منفصلة (`healix_load`) وخوادم بديلة لـ Gemini وواتساب، ويكتب النتائج في `loadtest/results/`. آخر النتائج في [loadtest/README.md](../loadtest/README.md).
+
+## الملفات
+
+| الملف | الوظيفة |
+|---|---|
+| `api.py`, `auth.py`, `schemas.py` | الواجهة البرمجية، الحسابات والجلسات، التحقق من المدخلات |
+| `security.py` | كلمات المرور والرموز وحدود الطلبات |
+| `models.py`, `database.py`, `migrations/` | الجداول والاتصال والترحيلات |
+| `worker.py`, `planner.py`, `reminders.py` | جدولة الجرعات وطابور التذكيرات |
+| `whatsapp.py`, `mailer.py`, `notifier.py` | قنوات الإرسال |
+| `ai_service.py`, `chat_service.py`, `catalog.py` | فحص الأدوية والمساعد وبيانات RxNorm وopenFDA |
+| `config.py`, `env.py` | الإعدادات |
+| `devices.py`, `hardware/` | الجهاز المنزلي: واجهته البرمجية وكود ESP32 |
+| `import_sqlite.py` | نقل البيانات القديمة |
+| `frontend/` | واجهة React |
+| `tests/`, `frontend/e2e/`, `loadtest/` | الاختبارات |
+
+بعد تغيير `models.py`: ‏`alembic revision --autogenerate -m "..."` ثم `alembic upgrade head`.
+
+## قبل النشر للعموم
+
+- `APP_ENV=production` و`JWT_SECRET` جديد وكلمة مرور قوية لقاعدة البيانات و`EMAIL_BACKEND=smtp`.
+- HTTPS أمام الواجهة والـ API على النطاق نفسه (`/api`).
+- إذا كان هناك reverse proxy فشغّل uvicorn مع `--proxy-headers --forwarded-allow-ips <عنوانه>`، وإلا حُسبت حدود الطلبات على عنوان الـ proxy.
+- عملية API واحدة تكفي نحو 100 مستخدم نشط معًا. للمزيد استخدم Linux مع `uvicorn api:app --workers 4` (تجنب `--workers` على Windows، راجع `loadtest/README.md`). يمكن تشغيل أكثر من `worker.py` بأمان.
+- نسخ احتياطي مشفر لقاعدة البيانات، ومراقبة `/api/health` (تظهر `worker: false` إذا توقف الـ worker).

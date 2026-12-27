@@ -1,297 +1,127 @@
-import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
-import { api, backendMode } from '../api'
-import PageShell from '../components/PageShell'
+import { Plus } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { api } from '../api'
+import MedicineForm from '../components/MedicineForm'
 import SeverityChip from '../components/SeverityChip'
-import {
-  ErrorNote,
-  Field,
-  cardClass,
-  errorText,
-  secondaryBtn,
-  inputClass,
-  primaryBtn,
-} from '../components/ui'
-import type { Medicine } from '../types'
+import { ErrorNote, Loading, PageShell, errorText } from '../components/ui'
+import { useLanguage } from '../i18n'
+import { useClock } from '../lib/time'
+import type { Medicine, Schedule } from '../types'
 
-const emptyForm = { name: '', dose: '', times: '', quantity: '30' }
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-const byName = (a: Medicine, b: Medicine) => a.name.localeCompare(b.name)
+function useScheduleText() {
+  const { t } = useLanguage()
+  const clock = useClock()
+  return (s: Schedule) => {
+    if (s.frequency === 'weekly') return `${clock(s.time)} · ${s.days_of_week?.map((d) => t(DAYS[d])).join(' ')}`
+    if (s.frequency === 'interval') return `${clock(s.time)} · ${t('every {n} days', { n: s.interval_days ?? 0 })}`
+    return clock(s.time)
+  }
+}
 
 export default function Medicines() {
-  const [meds, setMeds] = useState<Medicine[]>([])
-  const [loading, setLoading] = useState(true)
+  const { t } = useLanguage()
+  const scheduleText = useScheduleText()
+  const [meds, setMeds] = useState<Medicine[] | null>(null)
   const [error, setError] = useState('')
-  const [form, setForm] = useState(emptyForm)
-  const [adding, setAdding] = useState(false)
-  const [suggestions, setSuggestions] = useState<string[]>([])
+  const [open, setOpen] = useState<number | 'new' | null>(null)
   const [busyId, setBusyId] = useState<number | null>(null)
-  const [drugCount, setDrugCount] = useState<number | null>(null)
-  const [syncing, setSyncing] = useState(false)
 
+  const load = useCallback(() => api.medicines().then(setMeds).catch((e: unknown) => setError(errorText(e))), [])
+  useEffect(() => void load(), [load])
+
+  // The AI check runs in the background; look again while one is waiting.
+  const waiting = meds?.some((m) => m.review_status === 'queued') ?? false
   useEffect(() => {
-    api
-      .medicines()
-      .then((list) => setMeds(list.slice().sort(byName)))
-      .catch((e: unknown) => setError(errorText(e)))
-      .finally(() => setLoading(false))
-    if (backendMode) {
-      api
-        .drugsCount()
-        .then((r) => setDrugCount(r.count))
-        .catch(() => setDrugCount(null))
-    }
-  }, [])
+    if (!waiting) return
+    const timer = setInterval(() => void load(), 5000)
+    return () => clearInterval(timer)
+  }, [waiting, load])
 
-  // اقتراحات أسماء الأدوية أثناء الكتابة (تشتغل مع الـ backend فقط)
-  useEffect(() => {
-    const q = form.name.trim()
-    if (!backendMode || q.length < 2) {
-      setSuggestions([])
-      return
-    }
-    const timer = setTimeout(() => {
-      api
-        .searchDrugs(q)
-        .then((r) => setSuggestions(r.map((d) => d.name)))
-        .catch(() => setSuggestions([]))
-    }, 250)
-    return () => clearTimeout(timer)
-  }, [form.name])
-
-  const setField = (key: keyof typeof emptyForm) => (e: { target: { value: string } }) =>
-    setForm((f) => ({ ...f, [key]: e.target.value }))
-
-  async function onAdd(e: FormEvent) {
-    e.preventDefault()
-    setError('')
-    const quantity = Number(form.quantity)
-    if (!Number.isInteger(quantity) || quantity < 0) {
-      setError('Quantity must be a whole number, like 30.')
-      return
-    }
-    const times = form.times
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean)
-
-    setAdding(true)
-    try {
-      const med = await api.addMedicine({ name: form.name, dose: form.dose, times, quantity })
-      setMeds((list) => [...list, med].sort(byName))
-      setForm(emptyForm)
-    } catch (err) {
-      setError(errorText(err))
-    } finally {
-      setAdding(false)
-    }
-  }
-
-  async function run(id: number, action: () => Promise<void>) {
+  async function run(id: number, action: () => Promise<unknown>) {
     setBusyId(id)
     setError('')
     try {
       await action()
-    } catch (err) {
-      setError(errorText(err))
+      await load()
+    } catch (e) {
+      setError(errorText(e))
     } finally {
       setBusyId(null)
     }
   }
 
-  const replace = (med: Medicine) =>
-    setMeds((list) => list.map((m) => (m.id === med.id ? med : m)))
-
-  const onTake = (m: Medicine) =>
-    run(m.id, async () => {
-      const r = await api.takeMedicine(m.id)
-      replace({ ...m, quantity: r.remaining })
-    })
-
-  const onRecheck = (m: Medicine) => run(m.id, async () => replace(await api.recheckMedicine(m.id)))
-
-  const onRefill = (m: Medicine) => {
-    const answer = window.prompt(`New quantity for ${m.name}`, String(m.quantity))
+  const refill = (m: Medicine) => {
+    const answer = window.prompt(t('New quantity for {name}', { name: m.name }), String(m.quantity))
     if (answer === null) return
     const quantity = Number(answer)
-    if (!Number.isInteger(quantity) || quantity < 0) {
-      setError('Quantity must be a whole number, like 30.')
-      return
-    }
-    void run(m.id, async () => replace(await api.setQuantity(m.id, quantity)))
+    if (!answer.trim() || !Number.isInteger(quantity) || quantity < 0) return setError('Quantity must be a whole number, like 30.')
+    void run(m.id, () => api.setQuantity(m.id, quantity))
   }
-
-  const onDelete = (m: Medicine) => {
-    if (!window.confirm(`Delete ${m.name} and its dose history?`)) return
-    void run(m.id, async () => {
-      await api.deleteMedicine(m.id)
-      setMeds((list) => list.filter((x) => x.id !== m.id))
-    })
-  }
-
-  async function onSync() {
-    setSyncing(true)
-    setError('')
-    try {
-      setDrugCount((await api.syncCatalog()).count)
-    } catch (err) {
-      setError(errorText(err))
-    } finally {
-      setSyncing(false)
-    }
+  const remove = (m: Medicine) => {
+    if (window.confirm(t('Delete {name} and its dose history?', { name: m.name }))) void run(m.id, () => api.deleteMedicine(m.id))
   }
 
   return (
-    <PageShell
-      title="Your medicines"
-      intro="Add each medicine with the times you take it. You will get a reminder at each time, with what the medicine is for."
-    >
-      {backendMode && drugCount === 0 && (
-        <div className={`${cardClass} mb-6 flex flex-wrap items-center justify-between gap-3`}>
-          <p className="text-sm text-navy-100/80">
-            The drug list is empty, so names won&apos;t autocomplete yet.
-          </p>
-          <button className={secondaryBtn} onClick={onSync} disabled={syncing}>
-            {syncing ? 'Downloading…' : 'Download drug list'}
-          </button>
-        </div>
+    <PageShell title={t('Your medicines')} intro={t('Add each medicine as your doctor prescribed it.')}
+      action={open !== 'new' && (
+        <button className="btn-primary" onClick={() => setOpen('new')}><Plus size={18} aria-hidden="true" /> {t('Add a medicine')}</button>
+      )}>
+      <ErrorNote message={error} />
+      {open === 'new' && (
+        <MedicineForm onCancel={() => setOpen(null)} onSave={async (m) => { await api.addMedicine(m); setOpen(null); await load() }} />
       )}
-
-      <form onSubmit={onAdd} className={`${cardClass} mb-6 space-y-4`}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Medicine" hint="Generic name works best, like Paracetamol.">
-            <input
-              className={inputClass}
-              list="drug-names"
-              placeholder="e.g. Paracetamol"
-              value={form.name}
-              onChange={setField('name')}
-              required
-            />
-            <datalist id="drug-names">
-              {suggestions.map((n) => (
-                <option key={n} value={n} />
-              ))}
-            </datalist>
-          </Field>
-          <Field label="Dose">
-            <input
-              className={inputClass}
-              placeholder="e.g. 500mg, 1 tablet"
-              value={form.dose}
-              onChange={setField('dose')}
-              required
-            />
-          </Field>
-          <Field label="Times each day" hint="24-hour, separated by commas.">
-            <input
-              className={inputClass}
-              placeholder="e.g. 08:00, 20:00"
-              value={form.times}
-              onChange={setField('times')}
-              required
-            />
-          </Field>
-          <Field label="Quantity in the pack" hint="Doses left. You'll be warned when it runs low.">
-            <input
-              className={inputClass}
-              inputMode="numeric"
-              value={form.quantity}
-              onChange={setField('quantity')}
-              required
-            />
-          </Field>
-        </div>
-
-        <ErrorNote message={error} />
-
-        <button type="submit" className={primaryBtn} disabled={adding}>
-          {adding ? (backendMode ? 'Checking with AI…' : 'Adding…') : 'Add medicine'}
-        </button>
-      </form>
-
-      {loading ? (
-        <p className="text-sm text-navy-400">Loading…</p>
-      ) : meds.length === 0 ? (
-        <p className="text-sm text-navy-400">No medicines yet. Add the first one above.</p>
+      {!meds ? !error && <Loading /> : meds.length === 0 && open !== 'new' ? (
+        <p className="panel text-ink-soft">{t('No medicines yet. Add the first one from your prescription.')}</p>
       ) : (
         <ul className="space-y-4">
-          {meds.map((m) => {
-            const low = m.quantity <= m.low_threshold
-            const busy = busyId === m.id
-            return (
-              <li key={m.id} className={cardClass}>
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-lg font-medium leading-tight">{m.name}</h2>
-                    <p className="text-sm text-navy-400">{m.dose}</p>
-                  </div>
-                  {m.review && <SeverityChip severity={m.review.severity} />}
+          {meds.map((m) => open === m.id ? (
+            <li key={m.id}>
+              <MedicineForm medicine={m} onCancel={() => setOpen(null)}
+                onSave={async (body) => { await api.editMedicine(m.id, body); setOpen(null); await load() }} />
+            </li>
+          ) : (
+            <li key={m.id} className="panel">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold" dir="auto">{m.name}</h2>
+                  <p className="text-ink-soft" dir="auto">{m.dose}</p>
                 </div>
+                {m.review && <SeverityChip severity={m.review.severity} />}
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                {m.schedules.map((s, i) => <span key={i} className="tag bg-mist !text-sm text-sage-deep">{scheduleText(s)}</span>)}
+                <span className={m.quantity <= m.low_threshold ? 'font-semibold text-amber' : 'text-ink-soft'}>
+                  {t('{count} left', { count: m.quantity })}{m.quantity <= m.low_threshold && ` · ${t('running low')}`}
+                </span>
+              </div>
+              {m.instructions && <p className="mt-3" dir="auto">{m.instructions}</p>}
 
-                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                  {m.times.map((t) => (
-                    <span key={t} className="rounded-md bg-navy-700 px-2 py-1 text-navy-100">
-                      {t}
-                    </span>
-                  ))}
-                  <span className={low ? 'text-amber-200' : 'text-navy-400'}>
-                    {m.quantity} left{low ? ' · running low' : ''}
-                  </span>
-                </div>
-
-                <div className="mt-4 text-sm leading-relaxed text-navy-100 space-y-2">
-                  {m.review ? (
-                    <>
-                      {m.review.usage_text && (
-                        <p dir="auto">
-                          <span className="text-navy-400">What it&apos;s for: </span>
-                          {m.review.usage_text}
-                        </p>
-                      )}
-                      {m.review.benefits && (
-                        <p dir="auto">
-                          <span className="text-navy-400">Benefit: </span>
-                          {m.review.benefits}
-                        </p>
-                      )}
-                      {m.review.warnings.length > 0 && (
-                        <ul dir="auto" className="list-disc ps-5 space-y-1 text-navy-100/80">
-                          {m.review.warnings.map((w, i) => (
-                            <li key={i}>{w}</li>
-                          ))}
-                        </ul>
-                      )}
-                      {m.review.advice && <p dir="auto">{m.review.advice}</p>}
-                    </>
-                  ) : (
-                    <p className="text-navy-400">
-                      {backendMode
-                        ? 'No AI review yet. Press Re-check.'
-                        : 'The AI review and what this medicine is for will appear here once the backend is connected.'}
-                    </p>
-                  )}
-                </div>
-
-                <div className="mt-5 flex flex-wrap gap-2">
-                  <button className={secondaryBtn} disabled={busy} onClick={() => onTake(m)}>
-                    Mark dose taken
-                  </button>
-                  {backendMode && (
-                    <button className={secondaryBtn} disabled={busy} onClick={() => onRecheck(m)}>
-                      Re-check
+              {m.review_status === 'queued' && <p className="mt-3 text-sm text-ink-soft" role="status">{t('Checking this medicine. You can keep using the page.')}</p>}
+              {m.review && (
+                <details className="mt-3 rounded-lg bg-paper px-4 py-3" open={m.review.severity === 'serious' || undefined}>
+                  <summary className="cursor-pointer text-sm font-semibold">{t('About this medicine')}</summary>
+                  <div className="mt-2 space-y-2 text-sm">
+                    {m.review.usage_text && <p dir="auto"><strong>{t("What it's for: ")}</strong>{m.review.usage_text}</p>}
+                    {m.review.benefits && <p dir="auto"><strong>{t('Benefit: ')}</strong>{m.review.benefits}</p>}
+                    {m.review.advice && <p dir="auto">{m.review.advice}</p>}
+                    <ul className="list-disc space-y-1 ps-5">{m.review.warnings.map((w, i) => <li key={i} dir="auto">{w}</li>)}</ul>
+                    <button className="btn-quiet -ms-3" disabled={busyId === m.id || m.review_status === 'queued'} onClick={() => void run(m.id, () => api.recheckMedicine(m.id))}>
+                      {t('Check again')}
                     </button>
-                  )}
-                  <button className={secondaryBtn} disabled={busy} onClick={() => onRefill(m)}>
-                    Update quantity
-                  </button>
-                  <button className={secondaryBtn} disabled={busy} onClick={() => onDelete(m)}>
-                    Delete
-                  </button>
-                </div>
-              </li>
-            )
-          })}
+                  </div>
+                </details>
+              )}
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button className="btn-secondary" disabled={busyId === m.id} onClick={() => void run(m.id, () => api.takeMedicine(m.id))}>{t('Mark dose taken')}</button>
+                <button className="btn-quiet" onClick={() => setOpen(m.id)}>{t('Edit')}</button>
+                <button className="btn-quiet" disabled={busyId === m.id} onClick={() => refill(m)}>{t('Update quantity')}</button>
+                <button className="btn-quiet !text-clay" disabled={busyId === m.id} onClick={() => remove(m)}>{t('Delete')}</button>
+              </div>
+            </li>
+          ))}
         </ul>
       )}
     </PageShell>

@@ -3,3 +3,12 @@ __pycache__/
 .env
 node_modules/
 dist/
+
+backup_before_upgrade.zip
+dev_outbox/
+.venv/
+.pytest_cache/
+test-results/
+playwright-report/
+loadtest/results/
+hardware/healix_device/config.h

@@ -1,0 +1,87 @@
+import { expect, test } from '@playwright/test'
+import { baghdad, createUser, medicine, signIn } from './helpers'
+
+test('add, edit and delete a medicine', async ({ page, request }) => {
+  const { email } = await createUser(request)
+  await signIn(page, email)
+  await expect(page).toHaveURL(/\/patient$/)
+  await page.goto('/patient/medicines')
+  await page.getByRole('button', { name: 'Add a medicine' }).first().click()
+  const form = page.getByRole('form', { name: 'Add a medicine' })
+  await form.getByLabel('Medicine').fill('Vitamin D')
+  await form.getByLabel('Dose', { exact: false }).first().fill('1 tablet')
+  await form.getByLabel('Time', { exact: true }).first().fill('08:00')
+  await form.getByRole('button', { name: 'Add another time' }).click()
+  await form.getByLabel('Time', { exact: true }).nth(1).fill('20:00')
+  await form.getByLabel('How often').nth(1).selectOption('weekly')
+  await form.getByRole('button', { name: 'Add medicine' }).click()
+  await expect(page.getByRole('heading', { name: 'Vitamin D' })).toBeVisible()
+  await page.getByText('About this medicine').click({ timeout: 25_000 })
+  await expect(page.getByText('Test usage text.')).toBeVisible() // checked by the worker
+
+  await page.getByRole('button', { name: 'Edit' }).first().click()
+  const edit = page.getByRole('form', { name: 'Edit medicine' })
+  await edit.getByLabel('Dose', { exact: false }).first().fill('2 tablets')
+  await edit.getByRole('button', { name: 'Save changes' }).click()
+  await expect(page.getByText('2 tablets').first()).toBeVisible()
+
+  page.on('dialog', (d) => void d.accept())
+  await page.getByRole('button', { name: 'Delete' }).first().click()
+  await expect(page.getByText('No medicines yet.', { exact: false })).toBeVisible()
+})
+
+test('mark a due dose taken and see it in history', async ({ page, request }) => {
+  const { email, auth } = await createUser(request)
+  const r = await request.post('/api/medicines', { headers: auth, data: medicine('Metformin', [baghdad(2)]) })
+  expect(r.status()).toBe(201)
+  await signIn(page, email)
+  await expect(page.getByText('Metformin').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Mark taken' }).first().click()
+  await expect(page.getByText('1 of 1')).toBeVisible()
+  await page.goto('/patient/history')
+  await expect(page.getByText('Metformin').first()).toBeVisible()
+})
+
+test('chat with the assistant, reopen the conversation', async ({ page, request }) => {
+  const { email, auth } = await createUser(request)
+  await request.post('/api/medicines', { headers: auth, data: medicine('Metformin', ['08:00']) })
+  await signIn(page, email)
+  await expect(page).toHaveURL(/\/patient$/)
+  await page.goto('/patient/assistant')
+  await page.getByLabel('Your question').fill('What is it for?')
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByText('This is a test answer.', { exact: false })).toBeVisible()
+  await page.getByLabel('Your question').fill('I took too many pills and cannot breathe')
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(page.getByText(/emergency/i).nth(1)).toBeVisible()
+  await page.reload()
+  await page.getByLabel('Saved conversations').selectOption({ index: 1 })
+  await expect(page.getByText('This is a test answer.', { exact: false })).toBeVisible()
+})
+
+test('a doctor sees a patient only while access is given', async ({ browser, page, request, playwright }) => {
+  const patient = await createUser(request, 'patient', 'Amina Hassan')
+  const other = await playwright.request.newContext({ baseURL: 'http://localhost:3010' })
+  const doctor = await createUser(other, 'clinician', 'Dr Sara')
+  const context = await browser.newContext()
+  const doctorPage = await context.newPage()
+  await signIn(doctorPage, doctor.email)
+  await expect(doctorPage.getByText('No one has shared with you yet.')).toBeVisible()
+
+  await signIn(page, patient.email)
+  await expect(page).toHaveURL(/\/patient$/)
+  await page.goto('/patient/profile')
+  await page.getByLabel("Doctor or nurse's email").fill(doctor.email)
+  await page.getByRole('button', { name: 'Give access' }).click()
+  await expect(page.getByText(doctor.email)).toBeVisible()
+
+  await doctorPage.reload()
+  await doctorPage.getByText('Amina Hassan').click()
+  await expect(doctorPage.getByRole('heading', { name: 'Amina Hassan' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Remove' }).click()
+  await expect(page.getByText(doctor.email)).toBeHidden()
+  await doctorPage.reload()
+  await expect(doctorPage.getByRole('heading', { name: 'Amina Hassan' })).toBeHidden()
+  await context.close()
+})

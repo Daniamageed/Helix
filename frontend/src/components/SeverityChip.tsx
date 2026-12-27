@@ -1,23 +1,14 @@
+import { useLanguage } from '../i18n'
 import type { Severity } from '../types'
 
 const styles: Record<Severity, string> = {
-  info: 'bg-navy-700 text-navy-100',
-  caution: 'bg-amber-400/20 text-amber-200',
-  serious: 'bg-red-500/25 text-red-200',
-  unknown: 'bg-navy-700 text-navy-400',
+  info: 'bg-mist text-sage-deep', caution: 'bg-amber-soft text-amber', serious: 'bg-clay-soft text-clay', unknown: 'bg-line text-ink-soft',
 }
-
 const labels: Record<Severity, string> = {
-  info: 'No concerns noted',
-  caution: 'Needs attention',
-  serious: 'Check with your doctor',
-  unknown: 'Not checked yet',
+  info: 'No concerns noted', caution: 'Needs attention', serious: 'Check with your doctor', unknown: 'Not checked yet',
 }
 
 export default function SeverityChip({ severity }: { severity: Severity }) {
-  return (
-    <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-medium ${styles[severity]}`}>
-      {labels[severity]}
-    </span>
-  )
+  const { t } = useLanguage()
+  return <span className={`tag ${styles[severity]}`}>{t(labels[severity])}</span>
 }

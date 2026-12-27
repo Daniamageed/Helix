@@ -2,10 +2,28 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  margin: 0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background-color: #1a2036;
-  color: #ffffff;
-  overflow-x: hidden;
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply bg-paper font-sans text-ink antialiased; }
+  html[lang='ar'] body { font-family: 'IBM Plex Sans Arabic', 'Figtree Variable', system-ui, sans-serif; line-height: 1.75; }
+  :focus-visible { outline: 2px solid #345846; outline-offset: 2px; }
+  /* Names typed in the other language keep their own direction but line up with the page. */
+  html[dir='rtl'] [dir='auto']:not(input, textarea) { text-align: right; }
+  html[dir='ltr'] [dir='auto']:not(input, textarea) { text-align: left; }
+  h1, h2, h3 { text-wrap: balance; }
+}
+
+@layer components {
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-sage-deep text-white hover:bg-sage-dark; }
+  .btn-secondary { @apply btn border border-sage-light bg-white text-sage-deep hover:bg-mist; }
+  .btn-quiet { @apply btn px-3 text-ink-soft hover:bg-mist hover:text-ink; }
+  .btn-danger { @apply btn border border-clay/30 bg-white text-clay hover:bg-clay-soft; }
+  .panel { @apply rounded-xl border border-line bg-white p-5 sm:p-6; }
+  .input { @apply block min-h-11 w-full rounded-lg border border-[#C5CFC7] bg-white px-3 py-2.5 text-base text-ink placeholder:text-ink-soft/70 focus:border-sage-deep focus:outline-none focus:ring-1 focus:ring-sage-deep sm:text-sm; }
+  .tag { @apply inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }

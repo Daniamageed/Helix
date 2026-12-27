@@ -1,47 +1,87 @@
+import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { useLanguage } from '../i18n'
 
-// أنماط مشتركة للوحات التحكم (ألوان navy من الـ palette)
-export const inputClass =
-  'w-full rounded-lg bg-navy-900 border border-navy-700 px-3 py-2.5 text-sm text-navy-100 placeholder:text-navy-400/70 focus:outline-none focus:border-navy-400'
+export function PageShell({ title, intro, action, children }: { title: string; intro?: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
+          {intro && <p className="mt-1 max-w-2xl text-ink-soft">{intro}</p>}
+        </div>
+        {action}
+      </div>
+      {children}
+    </>
+  )
+}
 
-export const primaryBtn =
-  'bg-navy-100 text-navy-900 text-sm font-medium px-5 py-2.5 rounded-full hover:bg-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
-
-export const secondaryBtn =
-  'border border-navy-600 text-navy-100 text-sm font-medium px-5 py-2.5 rounded-full hover:bg-navy-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed'
-
-export const cardClass =
-  'rounded-2xl p-5 sm:p-6 bg-navy-800 border border-navy-700/60 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)]'
-
-export const tableWrapClass =
-  'overflow-x-auto rounded-2xl bg-navy-800 border border-navy-700/60 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)]'
-
-export function Field({
-  label,
-  hint,
-  children,
-}: {
-  label: string
-  hint?: string
-  children: ReactNode
-}) {
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="block text-sm text-navy-100 mb-1.5">{label}</span>
+      <span className="mb-1.5 block text-sm font-semibold">{label}</span>
       {children}
-      {hint && <span className="block text-xs text-navy-400 mt-1">{hint}</span>}
+      {hint && <span className="mt-1 block text-sm text-ink-soft">{hint}</span>}
     </label>
   )
 }
 
-export function ErrorNote({ message }: { message: string }) {
-  if (!message) return null
+/** A mistyped password at sign-up locks people out, so they can always check what they typed. */
+export function PasswordInput({ value, onChange, isNew }: { value: string; onChange: (v: string) => void; isNew?: boolean }) {
+  const { t } = useLanguage()
+  const [shown, setShown] = useState(false)
   return (
-    <p role="alert" className="text-sm text-red-200 bg-red-500/15 rounded-lg px-3 py-2">
-      {message}
-    </p>
+    <span className="relative block" dir="ltr">
+      <input className="input !pe-20" type={shown ? 'text' : 'password'} autoComplete={isNew ? 'new-password' : 'current-password'} spellCheck={false} autoCapitalize="none"
+        minLength={isNew ? 10 : undefined} maxLength={128} required value={value} onChange={(e) => onChange(e.target.value)} />
+      <button type="button" className="absolute inset-y-0 end-0 rounded-lg px-4 text-sm font-semibold text-sage-deep" onClick={() => setShown(!shown)}>{t(shown ? 'Hide' : 'Show')}</button>
+    </span>
   )
 }
 
-export const errorText = (e: unknown): string =>
-  e instanceof Error ? e.message : 'Something went wrong'
+export function ErrorNote({ message }: { message: string }) {
+  const { t } = useLanguage()
+  if (!message) return null
+  return <p role="alert" className="my-3 rounded-lg bg-clay-soft px-3 py-2 text-sm text-clay">{t(message)}</p>
+}
+
+export function SavedNote({ show, text = 'Saved.' }: { show: boolean; text?: string }) {
+  const { t } = useLanguage()
+  return <span role="status" className="text-sm font-semibold text-sage-deep">{show ? t(text) : ''}</span>
+}
+
+export function Loading() {
+  const { t } = useLanguage()
+  return <p className="p-6 text-ink-soft" role="status">{t('Loading…')}</p>
+}
+
+export function Toggle({ label, hint, checked, disabled, onChange }: {
+  label: string; hint?: string; checked: boolean; disabled?: boolean; onChange: (value: boolean) => void
+}) {
+  return (
+    <label className={`flex items-start justify-between gap-4 ${disabled ? 'opacity-60' : 'cursor-pointer'}`}>
+      <span>
+        <span className="block font-semibold">{label}</span>
+        {hint && <span className="block text-sm text-ink-soft">{hint}</span>}
+      </span>
+      <input type="checkbox" role="switch" className="peer sr-only" checked={checked} disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)} />
+      <span aria-hidden="true"
+        className="relative mt-0.5 h-6 w-11 shrink-0 rounded-full bg-[#B9C4BC] transition-colors after:absolute after:start-0.5 after:top-0.5 after:size-5 after:rounded-full after:bg-white after:transition-[inset-inline-start] peer-checked:bg-sage-deep peer-checked:after:start-[22px] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sage-deep" />
+    </label>
+  )
+}
+
+const doseStyle = {
+  taken: 'bg-mist text-sage-deep', missed: 'bg-clay-soft text-clay', pending: 'bg-amber-soft text-amber',
+  skipped: 'bg-line text-ink-soft', upcoming: 'bg-teal-soft text-teal',
+}
+const doseLabel = { taken: 'Taken', missed: 'Missed', pending: 'Due now', skipped: 'Skipped', upcoming: 'Upcoming' }
+
+export function DoseTag({ status }: { status: keyof typeof doseStyle }) {
+  const { t } = useLanguage()
+  return <span className={`tag ${doseStyle[status]}`}>{t(doseLabel[status])}</span>
+}
+
+export const errorText = (e: unknown): string => (e instanceof Error ? e.message : 'Something went wrong')

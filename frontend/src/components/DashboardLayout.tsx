@@ -1,88 +1,69 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
-import {
-  ArrowLeft,
-  ClipboardList,
-  History as HistoryIcon,
-  LayoutDashboard,
-  MessageCircle,
-  Pill,
-  User,
-} from 'lucide-react'
-import AppBackground from './AppBackground'
+import { Bell, CalendarCheck, HeartPulse, History, LogOut, MessageCircle, Pill, UserRound, UsersRound } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useAuth } from '../auth'
+import { useLanguage } from '../i18n'
+import LanguageToggle from './LanguageToggle'
 import Logo from './Logo'
 
-type Role = 'patient' | 'doctor'
+const nav = {
+  patient: [
+    { label: 'Today', to: '/patient', icon: CalendarCheck, end: true },
+    { label: 'Medicines', to: '/patient/medicines', icon: Pill },
+    { label: 'Assistant', to: '/patient/assistant', icon: MessageCircle },
+    { label: 'History', to: '/patient/history', icon: History },
+    { label: 'Reminders', to: '/patient/notifications', icon: Bell },
+    { label: 'Health profile', to: '/patient/profile', icon: HeartPulse },
+    { label: 'Account', to: '/patient/account', icon: UserRound },
+  ],
+  clinician: [
+    { label: 'Patients', to: '/doctor', icon: UsersRound, end: true },
+    { label: 'Account', to: '/doctor/account', icon: UserRound },
+  ],
+}
 
-const roles = {
-  patient: {
-    title: 'Patient dashboard',
-    switchTo: { label: 'Doctor view', to: '/doctor' },
-    nav: [
-      { label: 'Overview', to: '/patient', icon: LayoutDashboard, end: true },
-      { label: 'Medicines', to: '/patient/medicines', icon: Pill, end: false },
-      { label: 'Assistant', to: '/patient/assistant', icon: MessageCircle, end: false },
-      { label: 'History', to: '/patient/history', icon: HistoryIcon, end: false },
-      { label: 'Health profile', to: '/patient/profile', icon: User, end: false },
-    ],
-  },
-  doctor: {
-    title: 'Doctor & nurse dashboard',
-    switchTo: { label: 'Patient view', to: '/patient' },
-    nav: [
-      { label: 'Overview', to: '/doctor', icon: LayoutDashboard, end: true },
-      { label: 'Dose log', to: '/doctor/doses', icon: ClipboardList, end: false },
-    ],
-  },
-} as const
-
-const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `flex shrink-0 items-center gap-3 rounded-xl px-4 py-2.5 text-sm transition-colors ${
-    isActive ? 'bg-navy-600 text-white' : 'text-navy-100/80 hover:bg-navy-700 hover:text-white'
-  }`
-
-const pill =
-  'rounded-full border border-navy-600 bg-navy-800 px-4 py-2 text-sm text-navy-100 transition-colors hover:bg-navy-700'
-
-export default function DashboardLayout({ role }: { role: Role }) {
-  const cfg = roles[role]
-
+export default function DashboardLayout({ role }: { role: 'patient' | 'clinician' }) {
+  const { t } = useLanguage()
+  const { user, logout } = useAuth()
+  const { pathname } = useLocation()
+  const menu = useRef<HTMLElement>(null)
+  useEffect(() => { // on phones the menu scrolls sideways: keep the current page in view
+    menu.current?.querySelector('[aria-current=page]')?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' })
+  }, [pathname])
   return (
-    <div className="relative min-h-screen w-full bg-navy-900 text-navy-100">
-      <AppBackground />
-
-      <div className="relative z-10 mx-auto max-w-6xl px-5 py-6 sm:px-8">
-        <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <Logo />
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="hidden text-sm text-navy-400 md:inline">{cfg.title}</span>
-            <Link to={cfg.switchTo.to} className={pill}>
-              {cfg.switchTo.label}
-            </Link>
-            <Link to="/" className={`${pill} inline-flex items-center gap-2`}>
-              <ArrowLeft size={16} />
-              Home
-            </Link>
+    <div className="min-h-screen lg:grid lg:grid-cols-[248px_1fr]">
+      <aside className="border-line bg-white max-lg:sticky max-lg:top-0 max-lg:z-20 max-lg:border-b lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-e lg:p-4">
+        <div className="flex items-center justify-between px-4 py-2 lg:px-2 lg:py-3">
+          <Logo to={nav[role][0].to} />
+          <div className="flex items-center lg:hidden">
+            <LanguageToggle />
+            <button className="btn-quiet" onClick={() => void logout()} aria-label={t('Sign out')}><LogOut size={18} /></button>
           </div>
-        </header>
-
-        <div className="lg:grid lg:grid-cols-[230px_1fr] lg:items-start lg:gap-8">
-          <nav
-            aria-label={cfg.title}
-            className="mb-6 flex gap-1 overflow-x-auto rounded-2xl border border-navy-700/60 bg-navy-800 p-2 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] lg:sticky lg:top-6 lg:mb-0 lg:flex-col lg:overflow-visible"
-          >
-            {cfg.nav.map(({ label, to, icon: Icon, end }) => (
-              <NavLink key={to} to={to} end={end} className={linkClass}>
-                <Icon size={18} strokeWidth={1.6} />
-                {label}
-              </NavLink>
-            ))}
-          </nav>
-
-          <main className="min-w-0 pb-16">
-            <Outlet />
-          </main>
         </div>
-      </div>
+        <nav ref={menu} aria-label={t('Main')} className="flex gap-1 overflow-x-auto px-3 pb-2 lg:mt-4 lg:flex-col lg:overflow-visible lg:px-0">
+          {nav[role].map(({ label, to, icon: Icon, ...rest }) => (
+            <NavLink key={to} to={to} end={'end' in rest}
+              className={({ isActive }) =>
+                `flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors ${
+                  isActive ? 'bg-mist text-ink' : 'text-ink-soft hover:bg-paper hover:text-ink'}`}>
+              <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
+              {t(label)}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="mt-auto hidden border-t border-line pt-3 lg:block">
+          <p className="truncate px-3 text-sm font-semibold">{user?.full_name || user?.email}</p>
+          <div className="mt-1 flex justify-between">
+            <LanguageToggle />
+            <button className="btn-quiet" onClick={() => void logout()}>
+              <LogOut size={16} aria-hidden="true" /> {t('Sign out')}
+            </button>
+          </div>
+        </div>
+      </aside>
+      <main className="mx-auto w-full min-w-0 max-w-5xl px-4 py-6 sm:px-8 sm:py-10">
+        <Outlet />
+      </main>
     </div>
   )
 }

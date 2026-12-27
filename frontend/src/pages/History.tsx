@@ -1,65 +1,54 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api'
-import PageShell from '../components/PageShell'
-import { ErrorNote, cardClass, errorText, secondaryBtn, tableWrapClass } from '../components/ui'
-import type { HistoryRow } from '../types'
+import DoseTable from '../components/DoseTable'
+import { ErrorNote, Loading, PageShell, errorText } from '../components/ui'
+import { useLanguage } from '../i18n'
+import type { Dose, Page } from '../types'
 
-const formatWhen = (iso: string): string =>
-  new Date(iso).toLocaleString([], {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+const FILTERS = [['', 'All'], ['taken', 'Taken'], ['missed', 'Missed'], ['skipped', 'Skipped']]
 
 export default function History() {
-  const [rows, setRows] = useState<HistoryRow[] | null>(null)
+  const { t } = useLanguage()
+  const [filter, setFilter] = useState('')
+  const [page, setPage] = useState<Page<Dose> | null>(null)
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  useEffect(() => {
-    api
-      .history()
-      .then(setRows)
-      .catch((e: unknown) => setError(errorText(e)))
-  }, [])
+  const load = useCallback(() => api.history(filter).then(setPage).catch((e: unknown) => setError(errorText(e))), [filter])
+  useEffect(() => void load(), [load])
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true)
+    setError('')
+    await action().catch((e: unknown) => setError(errorText(e)))
+    setBusy(false)
+  }
+  const more = () => run(async () => {
+    const next = await api.history(filter, page?.next)
+    setPage((p) => ({ items: [...(p?.items ?? []), ...next.items], next: next.next }))
+  })
+  const correct = (d: Dose) => run(async () => {
+    await api.setDose(d.id, d.status === 'taken' ? 'missed' : 'taken')
+    await load()
+  })
 
   return (
-    <PageShell title="Dose history" intro="Every dose you confirm as taken is recorded here, newest first.">
+    <PageShell title={t('Dose history')} intro={t('Every dose you took, missed or skipped. You can correct a mistake here.')}>
+      <div className="mb-4 flex flex-wrap gap-1" role="group" aria-label={t('Show')}>
+        {FILTERS.map(([value, label]) => (
+          <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)} className="btn-quiet aria-pressed:bg-mist aria-pressed:text-sage-deep">{t(label)}</button>
+        ))}
+      </div>
       <ErrorNote message={error} />
-
-      {rows && rows.length === 0 && (
-        <div className={cardClass}>
-          <p className="text-navy-100/80 text-sm mb-4">
-            No doses yet. They appear here when you press Taken on a reminder.
-          </p>
-          <Link to="/patient/medicines" className={`${secondaryBtn} inline-block`}>
-            Go to medicines
-          </Link>
-        </div>
-      )}
-
-      {rows && rows.length > 0 && (
-        <div className={tableWrapClass}>
-          <table className="w-full text-sm text-left">
-            <thead className="text-navy-400">
-              <tr>
-                <th className="font-normal px-5 py-3">When</th>
-                <th className="font-normal px-5 py-3">Medicine</th>
-                <th className="font-normal px-5 py-3">Dose</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="border-t border-navy-700">
-                  <td className="px-5 py-3 text-navy-100/80 whitespace-nowrap">{formatWhen(r.taken_at)}</td>
-                  <td className="px-5 py-3 text-white">{r.name}</td>
-                  <td className="px-5 py-3 text-navy-100/80">{r.dose}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {!page ? !error && <Loading /> : page.items.length === 0 ? (
+        <p className="panel text-ink-soft">{t('Nothing here yet. Doses appear once their time has passed.')}</p>
+      ) : (
+        <>
+          <DoseTable rows={page.items} action={(d) => (
+            <button className="btn-quiet" disabled={busy} onClick={() => void correct(d)}>{t(d.status === 'taken' ? 'Mark missed' : 'Mark taken')}</button>
+          )} />
+          {page.next && <button className="btn-secondary mt-4" disabled={busy} onClick={() => void more()}>{t('Show more')}</button>}
+        </>
       )}
     </PageShell>
   )

@@ -1,0 +1,122 @@
+"""config.py - all settings come from environment variables (.env). No secret has a usable default."""
+
+import os
+from functools import lru_cache
+
+from env import load_env
+
+load_env()
+
+
+class ConfigError(RuntimeError):
+    pass
+
+
+def _bool(name, default=False):
+    value = os.environ.get(name)
+    return default if value is None else value.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _int(name, default):
+    try:
+        return int(os.environ.get(name) or default)
+    except ValueError:
+        raise ConfigError(f"{name} must be a whole number")
+
+
+class Settings:
+    def __init__(self):
+        env = os.environ.get
+        self.app_env = env("APP_ENV", "development")
+        self.production = self.app_env == "production"
+
+        url = env("DATABASE_URL", "")
+        if not url:
+            raise ConfigError("DATABASE_URL is not set. See .env.example (PostgreSQL is required).")
+        for prefix in ("postgres://", "postgresql://"):
+            if url.startswith(prefix):
+                url = "postgresql+psycopg://" + url[len(prefix):]
+        if not url.startswith("postgresql+psycopg://"):
+            raise ConfigError("DATABASE_URL must be a PostgreSQL URL. Import old SQLite data with import_sqlite.py.")
+        self.database_url = url
+        self.db_pool_size = _int("DB_POOL_SIZE", 10)
+        self.db_max_overflow = _int("DB_MAX_OVERFLOW", 10)
+
+        self.jwt_secret = env("JWT_SECRET", "")
+        if len(self.jwt_secret) < 32:
+            raise ConfigError(
+                "JWT_SECRET must be at least 32 characters. Create one with: "
+                'python -c "import secrets; print(secrets.token_urlsafe(48))"'
+            )
+        self.access_minutes = _int("ACCESS_TOKEN_MINUTES", 15)
+        self.refresh_days = _int("REFRESH_TOKEN_DAYS", 14)
+
+        self.frontend_url = env("FRONTEND_URL", "http://localhost:3000").rstrip("/")
+        self.allowed_origins = [
+            o.strip().rstrip("/")
+            for o in env("ALLOWED_ORIGINS", f"{self.frontend_url},http://127.0.0.1:3000").split(",")
+            if o.strip()
+        ]
+        if self.production and ("*" in self.allowed_origins or not self.frontend_url.startswith("https://")):
+            raise ConfigError("In production FRONTEND_URL must be https and ALLOWED_ORIGINS must not contain *")
+
+        # Email. GMAIL_* names from earlier versions still work.
+        self.smtp_host = env("SMTP_HOST", "smtp.gmail.com")
+        self.smtp_port = _int("SMTP_PORT", _int("GMAIL_SMTP_PORT", 465))
+        self.smtp_user = env("SMTP_USER") or env("GMAIL_USER") or ""
+        self.smtp_password = (
+            env("SMTP_PASSWORD") or env("GMAIL_APP_PASSWORD") or env("GMAIL_PASSWORD") or ""
+        )
+        self.email_from = env("EMAIL_FROM") or self.smtp_user
+        # smtp = really send; file = write to dev_outbox/ (development only)
+        self.email_backend = env("EMAIL_BACKEND", "smtp" if self.production else "file")
+        if self.production and self.email_backend != "smtp":
+            raise ConfigError("EMAIL_BACKEND must be smtp in production")
+        self.email_dir = env("EMAIL_DIR", "dev_outbox")
+
+        self.gemini_key = env("GEMINI_API_KEY", "")
+        self.gemini_model = env("GEMINI_MODEL", "gemini-3.6-flash")
+        self.gemini_base_url = env("GEMINI_API_BASE_URL") or None
+        self.openfda_url = env("OPENFDA_URL", "https://api.fda.gov/drug/label.json")
+        self.gemini_timeout = _int("GEMINI_TIMEOUT_SECONDS", 30)
+        self.gemini_max_concurrency = _int("GEMINI_MAX_CONCURRENCY", 20)
+        self.ai_per_minute = _int("AI_REQUESTS_PER_MINUTE", 8)
+        self.ai_per_day = _int("AI_REQUESTS_PER_DAY", 100)
+
+        self.wa_token = env("WHATSAPP_ACCESS_TOKEN", "")
+        self.wa_phone_id = env("WHATSAPP_PHONE_NUMBER_ID", "")
+        self.wa_app_secret = env("WHATSAPP_APP_SECRET", "")
+        self.wa_verify_token = env("WHATSAPP_WEBHOOK_VERIFY_TOKEN", "")
+        self.wa_version = env("WHATSAPP_API_VERSION", "v27.0")
+        self.wa_base_url = env("WHATSAPP_API_BASE_URL", "https://graph.facebook.com").rstrip("/")
+        self.wa_reminder_template = env("WHATSAPP_REMINDER_TEMPLATE", "medication_reminder")
+        self.wa_otp_template = env("WHATSAPP_OTP_TEMPLATE", "healix_verification_code")
+        self.wa_lang_en = env("WHATSAPP_TEMPLATE_LANG_EN", "en_US")
+        self.wa_lang_ar = env("WHATSAPP_TEMPLATE_LANG_AR", "ar")
+
+        # Stand-in servers for tests and load tests. Real data must only go to the real providers.
+        if self.production and (self.gemini_base_url or env("WHATSAPP_API_BASE_URL") or env("OPENFDA_URL")):
+            raise ConfigError("GEMINI_API_BASE_URL, WHATSAPP_API_BASE_URL and OPENFDA_URL are not allowed in production")
+
+        self.grace_minutes = _int("DOSE_GRACE_MINUTES", 30)
+        self.reminder_max_late_minutes = _int("REMINDER_MAX_LATE_MINUTES", 30)
+        self.plan_days = _int("PLAN_DAYS", 8)
+        self.reminder_threads = _int("REMINDER_THREADS", 16)
+
+        # Telegram / ntfy are single-recipient channels, so they serve one account only.
+        self.owner_email = env("OWNER_NOTIFY_EMAIL", "").strip().lower()
+
+        self.global_per_minute = _int("API_REQUESTS_PER_MINUTE", 300)
+        # Only for load tests from one machine; refused in production.
+        self.disable_ip_limits = _bool("DISABLE_IP_LIMITS")
+        if self.production and self.disable_ip_limits:
+            raise ConfigError("DISABLE_IP_LIMITS is not allowed in production")
+
+    @property
+    def whatsapp_ready(self):
+        return bool(self.wa_token and self.wa_phone_id)
+
+
+@lru_cache
+def get_settings():
+    return Settings()

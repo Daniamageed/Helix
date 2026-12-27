@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A Year of Good Mornings | Healix</title>
+  <meta name="description" content="A keepsake magazine from Healix: pictures, short films and one letter.">
+  <meta name="theme-color" content="#F6F8F5">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Drawings used more than once -->
+  <svg width="0" height="0" class="defs" aria-hidden="true">
+    <symbol id="mascot" viewBox="0 0 120 170">
+      <path d="M46 138v20h-9M74 138v20h9M28 92Q12 100 14 118M92 90Q108 80 108 60" fill="none" stroke="var(--dark)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M26 82V46a34 34 0 0 1 68 0v36Z" fill="var(--surface)" stroke="var(--dark)" stroke-width="3.5"/>
+      <path d="M26 82h68v26a34 34 0 0 1-68 0Z" fill="var(--accent)" stroke="var(--dark)" stroke-width="3.5"/>
+      <path d="M36 44a24 24 0 0 1 12-20" fill="none" stroke="var(--accent-light)" stroke-width="4" stroke-linecap="round"/>
+      <g class="eyes" fill="var(--dark)"><circle cx="48" cy="55" r="3.8"/><circle cx="72" cy="55" r="3.8"/></g>
+      <path d="M53 64q7 7 14 0" fill="none" stroke="var(--dark)" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="40" cy="64" r="4.5" fill="var(--blush)"/><circle cx="80" cy="64" r="4.5" fill="var(--blush)"/>
+      <path d="M31 84L84 118" stroke="var(--dark)" stroke-width="3"/>
+      <rect x="66" y="104" width="32" height="25" rx="3" fill="var(--kraft)" stroke="var(--dark)" stroke-width="3"/>
+      <path d="M67 106l15 12 15-12" fill="none" stroke="var(--dark)" stroke-width="2.5" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="heart" viewBox="0 0 32 32">
+      <path d="M16 25S6.5 19.6 6.5 13.2C6.5 10.2 8.7 8 11.4 8c1.9 0 3.5 1 4.6 2.7C17.1 9 18.7 8 20.6 8c2.7 0 4.9 2.2 4.9 5.2C25.5 19.6 16 25 16 25Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M10 15.5h3l1.5-3 2.5 6 1.7-3H22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+
+  <header id="cover" class="cover paper">
+    <div class="frame cover-frame">
+      <p class="masthead">Healix</p>
+      <h1>A Year of <span>Good Mornings</span></h1>
+      <div class="divider"></div>
+      <p class="subtitle">Pictures, short films and one letter, kept in the same place.</p>
+
+      <div class="post">
+        <div class="envelope" id="envelope">
+          <div class="env-back"></div>
+          <div class="env-card" id="note" inert>
+            <p>Come in and sit down. The kettle is on.</p>
+            <a class="button" href="#gallery">Turn the page</a>
+          </div>
+          <div class="env-front"></div>
+          <div class="env-flap"></div>
+          <button class="seal" id="seal" type="button" aria-expanded="false" aria-controls="note" aria-label="Open the envelope">
+            <svg aria-hidden="true"><use href="#heart"/></svg>
+          </button>
+        </div>
+        <svg class="mascot" viewBox="0 0 120 170" aria-hidden="true"><use href="#mascot"/></svg>
+      </div>
+      <p class="hint" id="hint">Press the seal to open it</p>
+    </div>
+  </header>
+
+  <main>
+    <section id="gallery" class="paper" aria-labelledby="gallery-title">
+      <nav class="nav" aria-label="Magazine, Gallery page">
+        <a class="nav-home" href="#cover">Healix</a>
+        <ul>
+          <li><a href="#gallery" aria-current="true">Gallery</a></li>
+          <li><a href="#videos">Videos</a></li>
+          <li><a href="#letter">Letter</a></li>
+          <li><a href="#closing">Closing</a></li>
+        </ul>
+      </nav>
+      <div class="wrap">
+        <div class="banner frame dark">
+          <h2 id="gallery-title">The Gallery</h2>
+          <p class="subtitle">Pick a picture up to see it closely.</p>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Picture categories" id="tabs"></div>
+        <div class="prints" id="prints" role="tabpanel"></div>
+      </div>
+    </section>
+
+    <section id="videos" class="deep" aria-labelledby="videos-title">
+      <nav class="nav" aria-label="Magazine, Videos page">
+        <a class="nav-home" href="#cover">Healix</a>
+        <ul>
+          <li><a href="#gallery">Gallery</a></li>
+          <li><a href="#videos" aria-current="true">Videos</a></li>
+          <li><a href="#letter">Letter</a></li>
+          <li><a href="#closing">Closing</a></li>
+        </ul>
+      </nav>
+      <div class="wrap">
+        <h2 id="videos-title">Moving Pictures</h2>
+        <div class="divider"></div>
+        <p class="subtitle">Three short films, ten seconds each.</p>
+        <div class="films" id="films"></div>
+      </div>
+    </section>
+
+    <section id="letter" class="paper" aria-labelledby="letter-title">
+      <nav class="nav" aria-label="Magazine, Letter page">
+        <a class="nav-home" href="#cover">Healix</a>
+        <ul>
+          <li><a href="#gallery">Gallery</a></li>
+          <li><a href="#videos">Videos</a></li>
+          <li><a href="#letter" aria-current="true">Letter</a></li>
+          <li><a href="#closing">Closing</a></li>
+        </ul>
+      </nav>
+      <div class="wrap">
+        <div class="letter-stack">
+          <article class="sheet">
+            <h2 id="letter-title">Dear reader,</h2>
+            <div class="letter-text">
+              <p>Most of what is worth keeping is small. The kettle at eight. The chair by the window. The person who asks if you have eaten, and then asks about your tablets.</p>
+              <p>We put these pages together so those mornings have somewhere to live. Come back to them when a day feels long.</p>
+              <p>Nobody remembers every dose or every date. That is why we write things down, and why we look out for one another.</p>
+            </div>
+            <div class="divider"></div>
+            <p class="signature">With care, Healix</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="closing" class="deep" aria-labelledby="closing-title">
+      <nav class="nav" aria-label="Magazine, Closing page">
+        <a class="nav-home" href="#cover">Healix</a>
+        <ul>
+          <li><a href="#gallery">Gallery</a></li>
+          <li><a href="#videos">Videos</a></li>
+          <li><a href="#letter">Letter</a></li>
+          <li><a href="#closing" aria-current="true">Closing</a></li>
+        </ul>
+      </nav>
+      <div class="wrap">
+        <div class="frame dark closing-frame">
+          <svg class="scene" viewBox="0 0 520 300" role="img" aria-label="The mascot rests in an armchair between a window and a lamp, with a cup of tea.">
+            <g fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 278H500M62 30h118v130H62ZM121 30v130M62 90h118M50 160h142"/>
+              <path d="M62 138q30-26 60-6t58-8"/>
+              <path d="M448 278V96M424 278h48"/>
+              <path d="M74 278v-40M154 278v-40M64 238h100M96 212h30q0 24-15 24t-15-24ZM126 216q14 0 0 13"/>
+              <path d="M106 203q-6-8 0-16M118 203q-6-8 0-16" stroke-width="2"/>
+            </g>
+            <path d="M414 96l16-48h36l16 48Z" fill="var(--lamp)"/>
+            <circle cx="152" cy="60" r="13" fill="var(--lamp)"/>
+            <g fill="var(--accent-light)" stroke="var(--dark)" stroke-width="3" stroke-linejoin="round">
+              <path d="M232 218V120q0-34 36-34h76q36 0 36 34v98Z"/>
+              <svg x="256" y="76" width="100" height="142" viewBox="0 0 120 170" stroke="none"><use href="#mascot"/></svg>
+              <path d="M236 206h140v48H236Z"/>
+              <path d="M236 264h-32v-82q0-20 19-20t19 20v72M376 264h32v-82q0-20-19-20t-19 20v72M236 254h140v10H236ZM222 264v14M390 264v14"/>
+            </g>
+          </svg>
+          <h2 id="closing-title">Until the next morning</h2>
+          <p class="subtitle">Close the cover gently. Everything will be here when you come back.</p>
+          <a class="button light" href="#gallery">Back to the gallery</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="viewer" id="viewer" aria-labelledby="viewer-title">
+    <div class="viewer-print">
+      <img id="viewer-img" alt="">
+      <p id="viewer-title" aria-live="polite"></p>
+    </div>
+    <div class="viewer-bar">
+      <button class="button light" type="button" data-step="-1">Previous</button>
+      <button class="button light" type="button" data-step="1">Next</button>
+      <button class="button light" type="button" data-close>Close</button>
+    </div>
+  </dialog>
+
+  <script src="script.js"></script>
+</body>
+</html>

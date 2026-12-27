@@ -1,94 +1,66 @@
 import { useEffect, useState } from 'react'
-import type { ChangeEvent, FormEvent } from 'react'
-import { api, backendMode } from '../api'
-import PageShell from '../components/PageShell'
-import { ErrorNote, Field, cardClass, errorText, inputClass, primaryBtn } from '../components/ui'
-import type { Patient as PatientData } from '../types'
+import type { FormEvent } from 'react'
+import { api } from '../api'
+import { ErrorNote, Field, Loading, PageShell, SavedNote, errorText } from '../components/ui'
+import { useLanguage } from '../i18n'
+import type { CareLink, HealthProfile } from '../types'
 
-interface FormState {
-  age: string
-  sex: string
-  weight: string
-  conditions: string
-  allergies: string
-  other_meds: string
-  consent: boolean
+function CareTeam() {
+  const { t } = useLanguage()
+  const [links, setLinks] = useState<CareLink[]>([])
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState('')
+  const run = async (action: Promise<CareLink[]>) => {
+    setError('')
+    try {
+      setLinks(await action)
+      setEmail('')
+    } catch (e) {
+      setError(errorText(e))
+    }
+  }
+  useEffect(() => { api.careLinks().then(setLinks).catch(() => undefined) }, [])
+  return (
+    <section className="panel mt-6">
+      <h2 className="text-lg font-bold">{t('Share with your doctor or nurse')}</h2>
+      <p className="mb-4 mt-1 text-ink-soft">{t('They can see this health profile and your dose record, and cannot change anything. Remove them at any time.')}</p>
+      {links.length > 0 && (
+        <ul className="mb-4 divide-y divide-line">
+          {links.map((c) => (
+            <li key={c.id} className="flex items-center justify-between gap-3 py-1">
+              <span dir="ltr" className="min-w-0 truncate">{c.email}</span>
+              <button className="btn-quiet !text-clay" onClick={() => void run(api.removeCareLink(c.id))}>{t('Remove')}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="flex max-w-lg flex-wrap gap-2" onSubmit={(e: FormEvent) => { e.preventDefault(); void run(api.addCareLink(email)) }}>
+        <input className="input min-w-0 flex-1" type="email" dir="ltr" required aria-label={t("Doctor or nurse's email")} placeholder={t("Doctor or nurse's email")} value={email} onChange={(e) => setEmail(e.target.value)} />
+        <button className="btn-secondary">{t('Give access')}</button>
+      </form>
+      <ErrorNote message={error} />
+    </section>
+  )
 }
-
-const empty: FormState = {
-  age: '',
-  sex: '',
-  weight: '',
-  conditions: '',
-  allergies: '',
-  other_meds: '',
-  consent: false,
-}
-
-type FieldEvent = ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
 
 export default function PatientProfile() {
-  const [form, setForm] = useState<FormState>(empty)
+  const { t } = useLanguage()
+  const [form, setForm] = useState<HealthProfile | null>(null)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    api
-      .getPatient()
-      .then((p) =>
-        setForm({
-          age: p.age == null ? '' : String(p.age),
-          sex: p.sex ?? '',
-          weight: p.weight_kg == null ? '' : String(p.weight_kg),
-          conditions: p.conditions,
-          allergies: p.allergies,
-          other_meds: p.other_meds,
-          consent: p.ai_consent,
-        }),
-      )
-      .catch((e: unknown) => setError(errorText(e)))
-  }, [])
+  useEffect(() => { api.profile().then(setForm).catch((e: unknown) => setError(errorText(e))) }, [])
+  const set = (patch: Partial<HealthProfile>) => { setSaved(false); setForm((f) => f && { ...f, ...patch }) }
+  const number = (v: string) => (v === '' ? null : Number(v))
 
-  const set = (key: keyof FormState) => (e: FieldEvent) => {
-    setSaved(false)
-    setForm((f) => ({ ...f, [key]: e.target.value }))
-  }
-
-  async function onSubmit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault()
-    setError('')
-
-    let age: number | null = null
-    if (form.age.trim() !== '') {
-      age = Number(form.age)
-      if (!Number.isInteger(age) || age < 0 || age > 120) {
-        setError('Age must be a whole number between 0 and 120.')
-        return
-      }
-    }
-    let weight: number | null = null
-    if (form.weight.trim() !== '') {
-      weight = Number(form.weight)
-      if (!Number.isFinite(weight) || weight <= 0 || weight > 500) {
-        setError('Weight must be a number in kilograms, like 62.')
-        return
-      }
-    }
-
-    const payload: PatientData = {
-      age,
-      sex: form.sex || null,
-      weight_kg: weight,
-      conditions: form.conditions.trim(),
-      allergies: form.allergies.trim(),
-      other_meds: form.other_meds.trim(),
-      ai_consent: form.consent,
-    }
-
+    if (!form) return
     setSaving(true)
+    setError('')
     try {
-      await api.savePatient(payload)
+      setForm(await api.saveProfile(form))
       setSaved(true)
     } catch (err) {
       setError(errorText(err))
@@ -98,107 +70,35 @@ export default function PatientProfile() {
   }
 
   return (
-    <PageShell
-      title="Your health profile"
-      intro="Your medicines are checked against this information. No name is stored, and you can leave anything blank."
-    >
-      <form onSubmit={onSubmit} className={`${cardClass} space-y-5`}>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Age">
-            <input
-              className={inputClass}
-              inputMode="numeric"
-              placeholder="e.g. 34"
-              value={form.age}
-              onChange={set('age')}
-            />
-          </Field>
-          <Field label="Sex">
-            <select className={inputClass} value={form.sex} onChange={set('sex')}>
-              <option value="" className="text-black">
-                Prefer not to say
-              </option>
-              <option value="F" className="text-black">
-                Female
-              </option>
-              <option value="M" className="text-black">
-                Male
-              </option>
-            </select>
-          </Field>
-          <Field label="Weight (kg)">
-            <input
-              className={inputClass}
-              inputMode="decimal"
-              placeholder="e.g. 62"
-              value={form.weight}
-              onChange={set('weight')}
-            />
-          </Field>
-        </div>
-
-        <Field label="Health conditions" hint="Separate with commas.">
-          <textarea
-            className={`${inputClass} min-h-20`}
-            placeholder="e.g. asthma, high blood pressure"
-            value={form.conditions}
-            onChange={set('conditions')}
-          />
-        </Field>
-
-        <Field label="Allergies" hint="Medicines or foods you react to. Separate with commas.">
-          <input
-            className={inputClass}
-            placeholder="e.g. penicillin"
-            value={form.allergies}
-            onChange={set('allergies')}
-          />
-        </Field>
-
-        <Field label="Other medicines you take" hint="Including ones not added here.">
-          <input
-            className={inputClass}
-            placeholder="e.g. metformin"
-            value={form.other_meds}
-            onChange={set('other_meds')}
-          />
-        </Field>
-
-        <label className="flex items-start gap-3 text-sm text-navy-100 leading-relaxed">
-          <input
-            type="checkbox"
-            className="mt-1 size-4 accent-white"
-            checked={form.consent}
-            onChange={(e) => {
-              setSaved(false)
-              setForm((f) => ({ ...f, consent: e.target.checked }))
-            }}
-          />
-          <span>
-            I agree to share this information, without my name, with the AI service that checks my
-            medicines. If I don&apos;t agree, only the medicine name is sent.
-          </span>
-        </label>
-
-        <ErrorNote message={error} />
-
-        <div className="flex flex-wrap items-center gap-4">
-          <button type="submit" className={primaryBtn} disabled={saving}>
-            {saving ? 'Saving…' : 'Save profile'}
-          </button>
-          {saved && (
-            <span role="status" className="text-sm text-navy-100/80">
-              Saved.
-            </span>
-          )}
-        </div>
-
-        {!backendMode && (
-          <p className="text-xs text-navy-400">
-            Stored on this device only, until the backend is connected.
-          </p>
-        )}
-      </form>
+    <PageShell title={t('Your health profile')} intro={t('Your medicines are checked against this information. You can leave anything blank.')}>
+      {!form ? <><ErrorNote message={error} />{!error && <Loading />}</> : (
+        <form onSubmit={submit} className="panel space-y-5">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label={t('Age')}><input type="number" className="input" min={0} max={120} value={form.age ?? ''} onChange={(e) => set({ age: number(e.target.value) })} /></Field>
+            <Field label={t('Sex')}>
+              <select className="input" value={form.sex ?? ''} onChange={(e) => set({ sex: e.target.value || null })}>
+                <option value="">{t('Prefer not to say')}</option>
+                <option value="F">{t('Female')}</option>
+                <option value="M">{t('Male')}</option>
+              </select>
+            </Field>
+            <Field label={t('Weight (kg)')}><input type="number" className="input" min={0.5} max={500} step={0.1} value={form.weight_kg ?? ''} onChange={(e) => set({ weight_kg: number(e.target.value) })} /></Field>
+          </div>
+          <Field label={t('Health conditions')} hint={t('Separate with commas.')}><textarea className="input min-h-20" dir="auto" maxLength={2000} value={form.conditions} onChange={(e) => set({ conditions: e.target.value })} /></Field>
+          <Field label={t('Allergies')} hint={t('Medicines or foods you react to. Separate with commas.')}><input className="input" dir="auto" maxLength={2000} value={form.allergies} onChange={(e) => set({ allergies: e.target.value })} /></Field>
+          <Field label={t('Other medicines you take')} hint={t('Including ones not added here.')}><input className="input" dir="auto" maxLength={2000} value={form.other_meds} onChange={(e) => set({ other_meds: e.target.value })} /></Field>
+          <label className="flex items-start gap-3 rounded-lg bg-paper p-4 text-sm">
+            <input type="checkbox" className="mt-1 size-5 shrink-0 accent-sage-deep" checked={form.ai_consent} onChange={(e) => set({ ai_consent: e.target.checked })} />
+            <span>{t('Share this profile, without my name or email, with Google Gemini when it checks my medicines and answers my questions. Without this, only my medicine details and my questions are sent.')}</span>
+          </label>
+          <ErrorNote message={error} />
+          <div className="flex items-center gap-4">
+            <button className="btn-primary" disabled={saving}>{t(saving ? 'Saving…' : 'Save profile')}</button>
+            <SavedNote show={saved} />
+          </div>
+        </form>
+      )}
+      <CareTeam />
     </PageShell>
   )
 }
