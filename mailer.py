@@ -1,5 +1,7 @@
 """mailer.py - transactional email through a persistent queue (sent by worker.py)."""
 
+import hashlib
+import hmac
 import html
 import re
 import smtplib
@@ -43,6 +45,11 @@ def _html(body):
     return f'<div dir="auto" style="font:16px/1.6 sans-serif">{text}</div>'
 
 
+def gmail_script_key():
+    """Proves to the script that Healix is asking. Made from JWT_SECRET, which it does not reveal."""
+    return hmac.new(get_settings().jwt_secret.encode(), b"gmail-script", hashlib.sha256).hexdigest()
+
+
 def send_now(recipient, subject, body):
     """Raises OSError (requests errors are OSErrors too) or smtplib.SMTPException when sending fails."""
     cfg = get_settings()
@@ -61,7 +68,7 @@ def send_now(recipient, subject, body):
     if cfg.email_backend == "gmail_script":
         # tools/gmail_sender.gs. Google answers 200 even when the script refuses, so read its reply.
         r = requests.post(cfg.gmail_script_url, timeout=30, json={
-            "secret": cfg.gmail_script_secret, "to": recipient, "subject": subject, "text": body, "html": _html(body)})
+            "secret": gmail_script_key(), "to": recipient, "subject": subject, "text": body, "html": _html(body)})
         r.raise_for_status()
         try:
             sent = r.json().get("ok") is True
@@ -91,3 +98,7 @@ def send_now(recipient, subject, body):
             smtp.starttls(context=context)
             smtp.login(cfg.smtp_user, password)
             smtp.send_message(msg)
+
+
+if __name__ == "__main__":      # the value for KEY_HASH in tools/gmail_sender.gs
+    print(hashlib.sha256(gmail_script_key().encode()).hexdigest())

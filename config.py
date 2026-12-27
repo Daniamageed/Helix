@@ -78,16 +78,15 @@ class Settings:
         self.email_backend = env("EMAIL_BACKEND", "smtp" if self.production else "file")
         self.brevo_key = env("BREVO_API_KEY", "")
         self.mailjet_key, self.mailjet_secret = env("MAILJET_API_KEY", ""), env("MAILJET_SECRET_KEY", "")
-        self.gmail_script_url, self.gmail_script_secret = env("GMAIL_SCRIPT_URL", ""), env("GMAIL_SCRIPT_SECRET", "")
+        self.gmail_script_url = env("GMAIL_SCRIPT_URL", "")
         if self.email_backend not in ("smtp", "brevo", "mailjet", "gmail_script", "file") or (self.production and self.email_backend == "file"):
             raise ConfigError("EMAIL_BACKEND must be smtp, brevo, mailjet or gmail_script in production")
         if self.email_backend == "brevo" and not (self.brevo_key and self.email_from):
             raise ConfigError("EMAIL_BACKEND=brevo needs BREVO_API_KEY and EMAIL_FROM")
         if self.email_backend == "mailjet" and not (self.mailjet_key and self.mailjet_secret and self.email_from):
             raise ConfigError("EMAIL_BACKEND=mailjet needs MAILJET_API_KEY, MAILJET_SECRET_KEY and EMAIL_FROM")
-        if self.email_backend == "gmail_script" and not (
-                self.gmail_script_url.startswith("https://script.google.com/") and len(self.gmail_script_secret) >= 32):
-            raise ConfigError("EMAIL_BACKEND=gmail_script needs GMAIL_SCRIPT_URL and a GMAIL_SCRIPT_SECRET of 32+ characters")
+        if self.email_backend == "gmail_script" and not self.gmail_script_url.startswith("https://script.google.com/"):
+            raise ConfigError("EMAIL_BACKEND=gmail_script needs GMAIL_SCRIPT_URL")
         self.email_dir = env("EMAIL_DIR", "dev_outbox")
 
         self.gemini_key = env("GEMINI_API_KEY", "")
