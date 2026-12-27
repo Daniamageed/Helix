@@ -8,7 +8,9 @@
 
 منصة عربية وإنجليزية تذكّر المريض بأدويته، وتشرحها له بلغة بسيطة، وترن بالبيت عن طريق جهاز صغير.
 
-![الصفحة الرئيسية](docs/images/home.png)
+**[🌐 افتح الموقع: helix-peach.vercel.app](https://helix-peach.vercel.app)**
+
+[![الصفحة الرئيسية](docs/images/home.png)](https://helix-peach.vercel.app)
 
 </div>
 
