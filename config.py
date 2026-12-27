@@ -60,6 +60,12 @@ class Settings:
         if self.production and ("*" in self.allowed_origins or not self.frontend_url.startswith("https://")):
             raise ConfigError("In production FRONTEND_URL must be https and ALLOWED_ORIGINS must not contain *")
 
+        # Set when a hosting proxy (Vercel) stands in front: only requests carrying this value are answered, and
+        # only then is the visitor address the proxy reports believed.
+        self.proxy_secret = env("PROXY_SECRET", "")
+        if self.proxy_secret and len(self.proxy_secret) < 32:
+            raise ConfigError("PROXY_SECRET must be at least 32 characters")
+
         # Email. GMAIL_* names from earlier versions still work.
         self.smtp_host = env("SMTP_HOST", "smtp.gmail.com")
         self.smtp_port = _int("SMTP_PORT", _int("GMAIL_SMTP_PORT", 465))
@@ -68,10 +74,13 @@ class Settings:
             env("SMTP_PASSWORD") or env("GMAIL_APP_PASSWORD") or env("GMAIL_PASSWORD") or ""
         )
         self.email_from = env("EMAIL_FROM") or self.smtp_user
-        # smtp = really send; file = write to dev_outbox/ (development only)
+        # smtp or brevo = really send (brevo uses HTTPS, for hosts that block SMTP); file = write to dev_outbox/
         self.email_backend = env("EMAIL_BACKEND", "smtp" if self.production else "file")
-        if self.production and self.email_backend != "smtp":
-            raise ConfigError("EMAIL_BACKEND must be smtp in production")
+        self.brevo_key = env("BREVO_API_KEY", "")
+        if self.email_backend not in ("smtp", "brevo", "file") or (self.production and self.email_backend == "file"):
+            raise ConfigError("EMAIL_BACKEND must be smtp or brevo in production")
+        if self.email_backend == "brevo" and not (self.brevo_key and self.email_from):
+            raise ConfigError("EMAIL_BACKEND=brevo needs BREVO_API_KEY and EMAIL_FROM")
         self.email_dir = env("EMAIL_DIR", "dev_outbox")
 
         self.gemini_key = env("GEMINI_API_KEY", "")

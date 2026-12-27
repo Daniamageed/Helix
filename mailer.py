@@ -1,10 +1,14 @@
 """mailer.py - transactional email through a persistent queue (sent by worker.py)."""
 
+import html
+import re
 import smtplib
 import ssl
 from email.message import EmailMessage
 from pathlib import Path
 from uuid import uuid4
+
+import requests
 
 from config import get_settings
 from models import EmailJob
@@ -34,9 +38,19 @@ def queue(s, recipient, kind, language, link):
     s.add(EmailJob(recipient=recipient, subject=subject, body=body.format(link=link)))
 
 
+def _html(body):
+    text = re.sub(r"(https?://[^\s<]+)", r'<a href="\1">\1</a>', html.escape(body)).replace("\n", "<br>")
+    return f'<div dir="auto" style="font:16px/1.6 sans-serif">{text}</div>'
+
+
 def send_now(recipient, subject, body):
-    """Raises OSError / smtplib.SMTPException when sending fails."""
+    """Raises OSError (requests errors are OSErrors too) or smtplib.SMTPException when sending fails."""
     cfg = get_settings()
+    if cfg.email_backend == "brevo":
+        requests.post("https://api.brevo.com/v3/smtp/email", timeout=15, headers={"api-key": cfg.brevo_key}, json={
+            "sender": {"name": "Healix", "email": cfg.email_from}, "to": [{"email": recipient}],
+            "subject": subject, "textContent": body, "htmlContent": _html(body)}).raise_for_status()
+        return
     msg = EmailMessage()
     msg["Subject"], msg["From"], msg["To"] = subject, cfg.email_from or "healix@localhost", recipient
     msg.set_content(body, charset="utf-8")

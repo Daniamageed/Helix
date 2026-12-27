@@ -1,14 +1,32 @@
-medicine.db
-__pycache__/
+# Secrets: real settings never leave this computer
 .env
+.env.*
+!.env.example
+hardware/healix_device/config.h
+*.pem
+*.key
+*.p12
+
+# User data and backups
+*.db
+*.db-*
+*.sqlite*
+*.dump
+*.sql
+backup*.zip
+dev_outbox/
+
+# Generated files
+__pycache__/
+.venv*/
 node_modules/
 dist/
-
-backup_before_upgrade.zip
-dev_outbox/
-.venv/
 .pytest_cache/
 test-results/
 playwright-report/
 loadtest/results/
-hardware/healix_device/config.h
+*.log
+
+# Local tools
+.vercel/
+.claude/

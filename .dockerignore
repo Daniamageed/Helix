@@ -1,0 +1,7 @@
+# Only what the server needs goes into the image; never secrets or local data.
+*
+!requirements.txt
+!alembic.ini
+!*.py
+!migrations
+**/__pycache__

@@ -101,8 +101,14 @@ class Guard:
                 message = {**message, "headers": [*message.get("headers", []), *headers]}
             await send(message)
 
-        length = dict(scope["headers"]).get(b"content-length", b"0")
+        sent = dict(scope["headers"])
+        length, secret = sent.get(b"content-length", b"0"), get_settings().proxy_secret
         try:
+            if secret and scope["path"] != "/api/health":         # the host's own health check has no secret
+                if not secrets.compare_digest(sent.get(b"x-healix-proxy", b""), secret.encode()):
+                    return await JSONResponse({"detail": "Please use the website address"}, 403)(scope, receive, guarded_send)
+                visitor = sent.get(b"x-vercel-forwarded-for") or sent.get(b"x-forwarded-for") or b"unknown"
+                scope = {**scope, "client": (visitor.decode("latin-1").split(",")[0].strip()[:64], 0)}
             if length.isdigit() and int(length) > MAX_BODY:
                 return await JSONResponse({"detail": "Request is too large"}, 413)(scope, receive, guarded_send)
             await self.app(scope, limited_receive, guarded_send)

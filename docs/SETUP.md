@@ -115,7 +115,9 @@ python -m venv .venv-load
 
 ## قبل النشر للعموم
 
-- `APP_ENV=production` و`JWT_SECRET` جديد وكلمة مرور قوية لقاعدة البيانات و`EMAIL_BACKEND=smtp`.
+خطوات Railway وVercel الجاهزة في [DEPLOY.md](DEPLOY.md). لأي استضافة أخرى:
+
+- `APP_ENV=production` و`JWT_SECRET` جديد وكلمة مرور قوية لقاعدة البيانات و`EMAIL_BACKEND=smtp` (أو `brevo`).
 - HTTPS أمام الواجهة والـ API على النطاق نفسه (`/api`).
 - إذا كان هناك reverse proxy فشغّل uvicorn مع `--proxy-headers --forwarded-allow-ips <عنوانه>`، وإلا حُسبت حدود الطلبات على عنوان الـ proxy.
 - عملية API واحدة تكفي نحو 100 مستخدم نشط معًا. للمزيد استخدم Linux مع `uvicorn api:app --workers 4` (تجنب `--workers` على Windows، راجع `loadtest/README.md`). يمكن تشغيل أكثر من `worker.py` بأمان.
