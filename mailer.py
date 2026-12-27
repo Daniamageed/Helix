@@ -51,6 +51,13 @@ def send_now(recipient, subject, body):
             "sender": {"name": "Healix", "email": cfg.email_from}, "to": [{"email": recipient}],
             "subject": subject, "textContent": body, "htmlContent": _html(body)}).raise_for_status()
         return
+    if cfg.email_backend == "mailjet":
+        # Tracking stays off: it would route the private sign-in links through Mailjet's own redirect
+        requests.post("https://api.mailjet.com/v3.1/send", timeout=15, auth=(cfg.mailjet_key, cfg.mailjet_secret), json={
+            "Messages": [{"From": {"Name": "Healix", "Email": cfg.email_from}, "To": [{"Email": recipient}],
+                          "Subject": subject, "TextPart": body, "HTMLPart": _html(body),
+                          "TrackClicks": "disabled", "TrackOpens": "disabled"}]}).raise_for_status()
+        return
     msg = EmailMessage()
     msg["Subject"], msg["From"], msg["To"] = subject, cfg.email_from or "healix@localhost", recipient
     msg.set_content(body, charset="utf-8")

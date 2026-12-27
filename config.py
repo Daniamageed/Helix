@@ -74,13 +74,16 @@ class Settings:
             env("SMTP_PASSWORD") or env("GMAIL_APP_PASSWORD") or env("GMAIL_PASSWORD") or ""
         )
         self.email_from = env("EMAIL_FROM") or self.smtp_user
-        # smtp or brevo = really send (brevo uses HTTPS, for hosts that block SMTP); file = write to dev_outbox/
+        # smtp, brevo or mailjet = really send (the last two use HTTPS, for hosts that block SMTP); file = write to dev_outbox/
         self.email_backend = env("EMAIL_BACKEND", "smtp" if self.production else "file")
         self.brevo_key = env("BREVO_API_KEY", "")
-        if self.email_backend not in ("smtp", "brevo", "file") or (self.production and self.email_backend == "file"):
-            raise ConfigError("EMAIL_BACKEND must be smtp or brevo in production")
+        self.mailjet_key, self.mailjet_secret = env("MAILJET_API_KEY", ""), env("MAILJET_SECRET_KEY", "")
+        if self.email_backend not in ("smtp", "brevo", "mailjet", "file") or (self.production and self.email_backend == "file"):
+            raise ConfigError("EMAIL_BACKEND must be smtp, brevo or mailjet in production")
         if self.email_backend == "brevo" and not (self.brevo_key and self.email_from):
             raise ConfigError("EMAIL_BACKEND=brevo needs BREVO_API_KEY and EMAIL_FROM")
+        if self.email_backend == "mailjet" and not (self.mailjet_key and self.mailjet_secret and self.email_from):
+            raise ConfigError("EMAIL_BACKEND=mailjet needs MAILJET_API_KEY, MAILJET_SECRET_KEY and EMAIL_FROM")
         self.email_dir = env("EMAIL_DIR", "dev_outbox")
 
         self.gemini_key = env("GEMINI_API_KEY", "")

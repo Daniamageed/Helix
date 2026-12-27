@@ -52,6 +52,30 @@ def test_brevo_email(monkeypatch):
         mailer.send_now("a@example.com", "Hi", "x")
 
 
+def test_mailjet_email(monkeypatch):
+    cfg, calls = get_settings(), []
+    for k, v in {"email_backend": "mailjet", "mailjet_key": "key", "mailjet_secret": "secret",
+                 "email_from": "care@example.com"}.items():
+        monkeypatch.setattr(cfg, k, v)
+
+    def post(url, **kw):
+        calls.append((url, kw))
+        r = requests.Response()
+        r.status_code = 200 if len(calls) == 1 else 401
+        return r
+    monkeypatch.setattr(requests, "post", post)
+    mailer.send_now("a@example.com", "Hi", "https://healix.test/x#token=a")
+    url, kw = calls[0]
+    assert url == "https://api.mailjet.com/v3.1/send" and kw["auth"] == ("key", "secret")
+    message, = kw["json"]["Messages"]
+    assert message["To"] == [{"Email": "a@example.com"}] and message["From"]["Email"] == "care@example.com"
+    assert message["Subject"] == "Hi" and message["TextPart"] == "https://healix.test/x#token=a"
+    assert 'href="https://healix.test/x#token=a"' in message["HTMLPart"]
+    assert message["TrackClicks"] == message["TrackOpens"] == "disabled"
+    with pytest.raises(OSError):
+        mailer.send_now("a@example.com", "Hi", "x")
+
+
 def test_production_settings(monkeypatch):
     base = {"APP_ENV": "production", "FRONTEND_URL": "https://healix.test", "ALLOWED_ORIGINS": "https://healix.test",
             "WHATSAPP_API_BASE_URL": "", "DISABLE_IP_LIMITS": "", "EMAIL_BACKEND": "brevo", "BREVO_API_KEY": "k",
@@ -64,3 +88,10 @@ def test_production_settings(monkeypatch):
             m.setenv(k, v)
             with pytest.raises(ConfigError):
                 Settings()
+    monkeypatch.setenv("EMAIL_BACKEND", "mailjet")
+    monkeypatch.setenv("MAILJET_API_KEY", "k")
+    monkeypatch.setenv("MAILJET_SECRET_KEY", "")
+    with pytest.raises(ConfigError):
+        Settings()
+    monkeypatch.setenv("MAILJET_SECRET_KEY", "s")
+    assert Settings().email_backend == "mailjet"

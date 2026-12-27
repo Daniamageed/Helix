@@ -10,6 +10,7 @@
 
 - حساب [Railway](https://railway.com) وحساب [Vercel](https://vercel.com)، وكلاهما مربوط بـ GitHub. راجع الأسعار أولًا: الـ worker وقاعدة البيانات يعملان طوال الوقت. وخطة Vercel المجانية للاستخدام الشخصي غير التجاري.
 - حساب [Brevo](https://www.brevo.com) لإرسال البريد. أضف بريد المرسل وأكّده من Senders، ثم أنشئ مفتاحًا من SMTP & API > API Keys. السبب أن Railway [يمنع SMTP](https://docs.railway.com/networking/outbound-networking) في الخطط الأقل من Pro، وBrevo يرسل عبر HTTPS. بدون بريد لا يستطيع أحد تأكيد حسابه.
+- بديل Brevo هو [Mailjet](https://www.mailjet.com): أكّد بريد المرسل، ثم خذ API Key وSecret Key من API Key Management. في الخطوة 2 ضع `EMAIL_BACKEND=mailjet` و`MAILJET_API_KEY` و`MAILJET_SECRET_KEY` بدل سطري Brevo.
 - قيمتان عشوائيتان، واحدة لـ `JWT_SECRET` وواحدة لـ `PROXY_SECRET`. شغّل الأمر مرتين:
 
 ```powershell
@@ -92,4 +93,4 @@ SERVICE=worker
 
 - فعّل النسخ الاحتياطي لقاعدة البيانات في Railway وجرّب استعادته.
 - استخدم مفتاح Gemini مدفوعًا. قد تستخدم Google بيانات المفاتيح المجانية لتحسين منتجاتها.
-- تذكيرات البريد فيها اسم الدواء وتمر عبر Brevo، وبيانات المرضى محفوظة لدى Railway. راجع قوانين بلدك وأخبر المستخدمين في سياسة خصوصية.
+- تذكيرات البريد فيها اسم الدواء وتمر عبر Brevo أو Mailjet، وبيانات المرضى محفوظة لدى Railway. راجع قوانين بلدك وأخبر المستخدمين في سياسة خصوصية.
