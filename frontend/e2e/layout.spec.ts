@@ -33,7 +33,7 @@ for (const language of ['en', 'ar']) {
         await check(page, `${size}-${language}-patient${path.replace('/', '-')}`)
       }
       await page.context().clearCookies()
-      for (const path of ['/', '/login', '/register']) {
+      for (const path of ['/', '/login', '/register', '/privacy']) {
         await page.goto(path)
         await expect(page.locator('h1')).toBeVisible()
         await check(page, `${size}-${language}-${path.slice(1) || 'landing'}`)

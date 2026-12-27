@@ -76,6 +76,28 @@ def test_mailjet_email(monkeypatch):
         mailer.send_now("a@example.com", "Hi", "x")
 
 
+def test_gmail_script_email(monkeypatch):
+    cfg, calls = get_settings(), []
+    for k, v in {"email_backend": "gmail_script", "gmail_script_url": "https://script.google.com/macros/s/x/exec",
+                 "gmail_script_secret": SECRET}.items():
+        monkeypatch.setattr(cfg, k, v)
+    answers = [b'{"ok":true}', b'{"ok":false}', b"<html>Sign in</html>", b"[]"]
+
+    def post(url, **kw):
+        calls.append((url, kw))
+        r = requests.Response()
+        r.status_code, r._content = 200, answers[len(calls) - 1]
+        return r
+    monkeypatch.setattr(requests, "post", post)
+    mailer.send_now("a@example.com", "Hi", "https://healix.test/x#token=a")
+    url, kw = calls[0]
+    assert url == cfg.gmail_script_url and kw["json"]["secret"] == SECRET
+    assert kw["json"]["to"] == "a@example.com" and kw["json"]["text"] == "https://healix.test/x#token=a"
+    for _ in answers[1:]:                                            # a 200 answer is not proof that it was sent
+        with pytest.raises(OSError):
+            mailer.send_now("a@example.com", "Hi", "x")
+
+
 def test_production_settings(monkeypatch):
     base = {"APP_ENV": "production", "FRONTEND_URL": "https://healix.test", "ALLOWED_ORIGINS": "https://healix.test",
             "WHATSAPP_API_BASE_URL": "", "DISABLE_IP_LIMITS": "", "EMAIL_BACKEND": "brevo", "BREVO_API_KEY": "k",
@@ -95,3 +117,10 @@ def test_production_settings(monkeypatch):
         Settings()
     monkeypatch.setenv("MAILJET_SECRET_KEY", "s")
     assert Settings().email_backend == "mailjet"
+    monkeypatch.setenv("EMAIL_BACKEND", "gmail_script")
+    monkeypatch.setenv("GMAIL_SCRIPT_SECRET", SECRET)
+    monkeypatch.setenv("GMAIL_SCRIPT_URL", "https://script.google.com.evil.example/x")
+    with pytest.raises(ConfigError):
+        Settings()
+    monkeypatch.setenv("GMAIL_SCRIPT_URL", "https://script.google.com/macros/s/x/exec")
+    assert Settings().email_backend == "gmail_script"

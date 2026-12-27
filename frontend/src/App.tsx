@@ -15,6 +15,7 @@ import Medicines from './pages/Medicines'
 import Notifications from './pages/Notifications'
 import PatientOverview from './pages/PatientOverview'
 import PatientProfile from './pages/PatientProfile'
+import Privacy from './pages/Privacy'
 
 function NotFound() {
   const { t } = useLanguage()
@@ -32,6 +33,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
+      <Route path="privacy" element={<Privacy />} />
       <Route path="login" element={<Login />} />
       <Route path="register" element={<Register />} />
       <Route path="forgot-password" element={<ForgotPassword />} />

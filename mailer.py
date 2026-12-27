@@ -58,6 +58,18 @@ def send_now(recipient, subject, body):
                           "Subject": subject, "TextPart": body, "HTMLPart": _html(body),
                           "TrackClicks": "disabled", "TrackOpens": "disabled"}]}).raise_for_status()
         return
+    if cfg.email_backend == "gmail_script":
+        # tools/gmail_sender.gs. Google answers 200 even when the script refuses, so read its reply.
+        r = requests.post(cfg.gmail_script_url, timeout=30, json={
+            "secret": cfg.gmail_script_secret, "to": recipient, "subject": subject, "text": body, "html": _html(body)})
+        r.raise_for_status()
+        try:
+            sent = r.json().get("ok") is True
+        except (ValueError, AttributeError):
+            sent = False
+        if not sent:
+            raise OSError("The Gmail script did not send the message")
+        return
     msg = EmailMessage()
     msg["Subject"], msg["From"], msg["To"] = subject, cfg.email_from or "healix@localhost", recipient
     msg.set_content(body, charset="utf-8")

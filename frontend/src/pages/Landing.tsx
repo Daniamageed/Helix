@@ -166,6 +166,7 @@ export default function Landing() {
             <Logo />
             <nav aria-label={t('Footer')} className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold text-ink-soft">
               {links.map(([href, label]) => <a key={href} href={href} className="hover:text-ink">{t(label)}</a>)}
+              <Link to="/privacy" className="hover:text-ink">{t('Privacy policy')}</Link>
               <Link to="/login" className="hover:text-ink">{t('Sign in')}</Link>
             </nav>
           </div>

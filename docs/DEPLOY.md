@@ -11,6 +11,7 @@
 - حساب [Railway](https://railway.com) وحساب [Vercel](https://vercel.com)، وكلاهما مربوط بـ GitHub. راجع الأسعار أولًا: الـ worker وقاعدة البيانات يعملان طوال الوقت. وخطة Vercel المجانية للاستخدام الشخصي غير التجاري.
 - حساب [Brevo](https://www.brevo.com) لإرسال البريد. أضف بريد المرسل وأكّده من Senders، ثم أنشئ مفتاحًا من SMTP & API > API Keys. السبب أن Railway [يمنع SMTP](https://docs.railway.com/networking/outbound-networking) في الخطط الأقل من Pro، وBrevo يرسل عبر HTTPS. بدون بريد لا يستطيع أحد تأكيد حسابه.
 - بديل Brevo هو [Mailjet](https://www.mailjet.com): أكّد بريد المرسل، ثم خذ API Key وSecret Key من API Key Management. في الخطوة 2 ضع `EMAIL_BACKEND=mailjet` و`MAILJET_API_KEY` و`MAILJET_SECRET_KEY` بدل سطري Brevo.
+- للتجربة بدون انتظار موافقة شركة بريد: الصق [gmail_sender.gs](../tools/gmail_sender.gs) في مشروع على [script.google.com](https://script.google.com)، وأضف `SECRET` عشوائيًا في **Project Settings > Script Properties**، ثم **Deploy > New deployment > Web app** (Execute as: Me، Who has access: Anyone). ضع `EMAIL_BACKEND=gmail_script` و`GMAIL_SCRIPT_URL` و`GMAIL_SCRIPT_SECRET`. الحد [100 مستلم يوميًا](https://developers.google.com/apps-script/guides/services/quotas) لحساب Gmail الشخصي، وتبقى نسخة من كل رسالة في بريدك المرسل، لذلك لا تستخدمه مع مرضى حقيقيين.
 - قيمتان عشوائيتان، واحدة لـ `JWT_SECRET` وواحدة لـ `PROXY_SECRET`. شغّل الأمر مرتين:
 
 ```powershell
@@ -93,4 +94,4 @@ SERVICE=worker
 
 - فعّل النسخ الاحتياطي لقاعدة البيانات في Railway وجرّب استعادته.
 - استخدم مفتاح Gemini مدفوعًا. قد تستخدم Google بيانات المفاتيح المجانية لتحسين منتجاتها.
-- تذكيرات البريد فيها اسم الدواء وتمر عبر Brevo أو Mailjet، وبيانات المرضى محفوظة لدى Railway. راجع قوانين بلدك وأخبر المستخدمين في سياسة خصوصية.
+- تذكيرات البريد فيها اسم الدواء وتمر عبر خدمة البريد التي تختارها، وبيانات المرضى محفوظة لدى Railway. راجع قوانين بلدك وأخبر المستخدمين في سياسة خصوصية.

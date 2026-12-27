@@ -128,6 +128,9 @@ export function Register() {
         <EmailInput value={form.email} onChange={(email) => setForm({ ...form, email })} />
         <NewPassword value={form.password} onChange={(password) => setForm({ ...form, password })} />
         <ErrorNote message={error} />
+        <p className="text-sm text-ink-soft">
+          {t('Read how we handle your information:')} <Link to="/privacy" className={link}>{t('Privacy policy')}</Link>
+        </p>
         <button className="btn-primary w-full" disabled={busy}>{t(busy ? 'Creating…' : 'Create account')}</button>
       </form>
       <p className="mt-6 text-sm">

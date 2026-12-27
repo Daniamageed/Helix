@@ -26,7 +26,7 @@ const contentSecurityPolicy: Plugin = {
 // lists the newest ones at /test-inbox, so nobody has to look for the files.
 const outbox = process.env.DEV_OUTBOX ?? join(import.meta.dirname, '../dev_outbox')
 const settings = join(import.meta.dirname, '../.env')
-const realEmail = existsSync(settings) && /^EMAIL_BACKEND\s*=\s*["']?(smtp|brevo|mailjet)/m.test(readFileSync(settings, 'utf8'))
+const realEmail = existsSync(settings) && /^EMAIL_BACKEND\s*=\s*["']?(smtp|brevo|mailjet|gmail_script)/m.test(readFileSync(settings, 'utf8'))
 const safe = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 const testInbox: Plugin = {
