@@ -13,6 +13,17 @@ async function check(page: Page, name: string) {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true })
 }
 
+test('the privacy page can be opened and left', async ({ page }) => {
+  const problems: string[] = []
+  page.on('pageerror', (e) => problems.push(e.message))
+  await page.goto('/')
+  await page.locator('footer').getByRole('link', { name: 'Privacy policy' }).click()
+  await expect(page).toHaveURL(/\/privacy$/)
+  await page.goBack()
+  await expect(page.locator('footer').getByRole('link', { name: 'Privacy policy' })).toBeVisible()
+  expect(problems).toEqual([])
+})
+
 for (const language of ['en', 'ar']) {
   for (const [size, [width, height]] of Object.entries(SIZES)) {
     test(`pages fit: ${size}, ${language}`, async ({ page, request }) => {

@@ -53,7 +53,8 @@ const SECTIONS: [string, string[]][] = [
 
 export default function Privacy() {
   const { t } = useLanguage()
-  useEffect(() => window.scrollTo({ top: 0, behavior: 'instant' }), [])
+  // The braces matter: newer browsers return a promise from scrollTo, and React would call it as a cleanup.
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }) }, [])
   return (
     <div>
       <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-5 py-4 sm:px-8">
