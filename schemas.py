@@ -143,6 +143,11 @@ class MedicineIn(In):
         keys = {(x.time, x.frequency, tuple(x.days_of_week or ()), x.interval_days) for x in self.schedules}
         if len(keys) != len(self.schedules):
             raise ValueError("The same dose time is listed twice")
+        for i, a in enumerate(self.schedules):
+            for b in self.schedules[i + 1:]:
+                if a.time == b.time and ("daily" in (a.frequency, b.frequency)
+                                         or set(a.days_of_week or ()) & set(b.days_of_week or ())):
+                    raise ValueError("Two dose times fall on the same day and hour. Change or remove one of them")
         if self.start_date and self.end_date and self.end_date < self.start_date:
             raise ValueError("The end date is before the start date")
         return self

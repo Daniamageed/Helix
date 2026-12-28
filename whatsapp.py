@@ -154,7 +154,10 @@ def _apply_message(s, item):
 
 
 def handle_webhook(s, payload):
+    account = get_settings().wa_business_id
     for entry in payload.get("entry") or []:
+        if account and entry.get("id") != account:
+            continue
         for change in entry.get("changes") or []:
             value = change.get("value") or {}
             if (value.get("metadata") or {}).get("phone_number_id") != get_settings().wa_phone_id:
@@ -163,3 +166,56 @@ def handle_webhook(s, payload):
                 _apply_status(s, item)
             for item in value.get("messages") or []:
                 _apply_message(s, item)
+
+
+# ---------------------------------------------------------------- setup check:   python whatsapp.py
+
+def check_setup():
+    """Reads the setup back from Meta and sends no message. Returns [(ok, text)]; never contains a secret."""
+    cfg = get_settings()
+    needed = {"WHATSAPP_ACCESS_TOKEN": cfg.wa_token, "WHATSAPP_PHONE_NUMBER_ID": cfg.wa_phone_id,
+              "WHATSAPP_BUSINESS_ACCOUNT_ID": cfg.wa_business_id, "WHATSAPP_APP_SECRET": cfg.wa_app_secret,
+              "WHATSAPP_VERIFY_TOKEN": cfg.wa_verify_token}
+    out = [(bool(value), f"{name} is {'set' if value else 'missing'}") for name, value in needed.items()]
+    if not (cfg.wa_token and cfg.wa_phone_id and cfg.wa_business_id):
+        return out
+
+    def read(path, **params):
+        try:
+            r = _http.get(f"{cfg.wa_base_url}/{cfg.wa_version}/{path}", params=params, timeout=(5, 20),
+                          headers={"Authorization": f"Bearer {cfg.wa_token}"})
+            data = r.json()
+        except (requests.exceptions.RequestException, ValueError) as e:
+            return None, type(e).__name__
+        if r.ok and isinstance(data, dict):
+            return data, None
+        error = data.get("error") if isinstance(data, dict) else None
+        return None, f"Meta error {error.get('code') if isinstance(error, dict) else r.status_code}"
+
+    phone, problem = read(cfg.wa_phone_id, fields="display_phone_number,verified_name")
+    out.append((phone is not None, f"Sending number: {phone.get('display_phone_number')} ({phone.get('verified_name')})"
+                if phone else f"Sending number could not be read: {problem}"))
+    apps, problem = read(f"{cfg.wa_business_id}/subscribed_apps")
+    out.append((bool(apps and apps.get("data")), "The app receives webhooks for this account" if apps and apps.get("data")
+                else f"The app is not subscribed to this account's webhooks{': ' + problem if problem else ''}"))
+    found, problem = read(f"{cfg.wa_business_id}/message_templates", fields="name,language,status,components", limit=200)
+    if found is None:
+        return [*out, (False, f"Templates could not be read: {problem}")]
+    templates = {(t.get("name"), t.get("language")): t for t in found.get("data") or []}
+    for name in (cfg.wa_reminder_template, cfg.wa_otp_template):
+        for language in dict.fromkeys((cfg.wa_lang_en, cfg.wa_lang_ar)):
+            template = templates.get((name, language))
+            status = template.get("status") if template else "not found"
+            out.append((status == "APPROVED", f"Template {name} ({language}): {status}"))
+            if template and name == cfg.wa_reminder_template:
+                body = next((c.get("text") or "" for c in template.get("components") or [] if c.get("type") == "BODY"), "")
+                if set(re.findall(r"{{(.+?)}}", body)) != {"1", "2"}:
+                    out.append((False, f"Template {name} ({language}) must use exactly {{{{1}}}} (medicine) and {{{{2}}}} (time)"))
+    return out
+
+
+if __name__ == "__main__":
+    results = check_setup()
+    for ok, line in results:
+        print("OK  " if ok else "FIX ", line)
+    raise SystemExit(0 if all(ok for ok, _ in results) else 1)

@@ -240,6 +240,38 @@ def test_webhook_security_and_order(user, meta, client):
     assert client.get(ask + "verify-me").text == "42" and client.get(ask + "nope").status_code == 403
 
 
+def test_webhook_of_another_business_is_ignored(user, meta, client, monkeypatch):
+    due_now()
+    run()
+    wamid = rows()[0].provider_message_id
+    monkeypatch.setattr(whatsapp.get_settings(), "wa_business_id", "999")
+    assert webhook(client, {"statuses": [{"id": wamid, "status": "read"}]}) == 200 and rows()[0].status == "sent"
+
+
+def test_setup_check_reports_and_never_sends(monkeypatch):
+    cfg = whatsapp.get_settings()
+    lines = whatsapp.check_setup()
+    assert (False, "WHATSAPP_BUSINESS_ACCOUNT_ID is missing") in lines and len(lines) == 5
+    monkeypatch.setattr(cfg, "wa_business_id", "999")
+    good = [{"name": n, "language": lang, "status": "APPROVED", "components": [{"type": "BODY", "text": "{{1}} at {{2}}"}]}
+            for n in ("medication_reminder", "healix_verification_code") for lang in ("en_US", "ar")]
+    answers = {"111222333": {"display_phone_number": "+1 555", "verified_name": "Healix"},
+               "999/subscribed_apps": {"data": [{}]}, "999/message_templates": {"data": good}}
+
+    class Reader:                       # it has no post(): sending would fail the test
+        def get(self, url, params=None, headers=None, timeout=None):
+            r, answer = requests.Response(), answers[url.removeprefix("https://graph.invalid/v27.0/")]
+            r.status_code, r._content = 400 if "error" in answer else 200, json.dumps(answer).encode()
+            return r
+    monkeypatch.setattr(whatsapp, "_http", Reader())
+    assert all(ok for ok, _ in whatsapp.check_setup())
+    good[0]["status"], good[1]["components"][0]["text"] = "PENDING", "{{1}}"
+    answers["999/subscribed_apps"] = {"error": {"code": 190, "message": "test-token is bad"}}
+    bad = [text for ok, text in whatsapp.check_setup() if not ok]
+    assert len(bad) == 3 and "Meta error 190" in bad[0] and "PENDING" in bad[1] and "must use exactly" in bad[2]
+    assert not any("test-token" in text for text in bad)
+
+
 def test_unconfigured_server_never_pretends(user, meta, monkeypatch):
     monkeypatch.setattr(whatsapp.get_settings(), "wa_token", "")
     due_now()

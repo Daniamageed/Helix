@@ -55,7 +55,7 @@ def test_answer_uses_registered_medicine(signup, gemini):
     r = ask(u, "What is this for?", medicine_id=m["id"])
     assert r["source"] == "ai" and r["reply"] == CHAT["answer"] and r["disclaimer"] and r["model"] == "gemini-other-version"
     call = gemini.calls[0]
-    assert call.model == "gemini-3.6-flash" and call.config.response_schema is chat_service.ChatOut
+    assert call.model == "gemini-3.8-flash" and call.config.response_schema is chat_service.ChatOut
     assert "Vitamin D" in call.system and "After breakfast" in call.system and '"medicines_asked_about": ["Vitamin D"]' in call.system
     assert "Never tell the patient to start, stop" in call.system
 

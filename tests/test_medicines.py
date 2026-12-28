@@ -78,7 +78,9 @@ def test_validation(signup):
                 {"times": ["08:00", "08:00"]}, {"name": "x" * 201}, {"name": "a\x00b"}, {"times": ["08:00:30"]},
                 {"start_date": "2026-05-02", "end_date": "2026-05-01"}, {"end_date": "2001-01-01"},
                 {"schedules": [{"time": "08:00", "frequency": "weekly"}]},
-                {"schedules": [{"time": "08:00", "frequency": "interval", "interval_days": 1}]}, {"unknown": 1}):
+                {"schedules": [{"time": "08:00", "frequency": "interval", "interval_days": 1}]}, {"unknown": 1},
+                {"schedules": [{"time": "08:00"}, {"time": "08:00", "frequency": "weekly", "days_of_week": [0]}]},
+                {"schedules": [{"time": "08:00", "frequency": "weekly", "days_of_week": d} for d in ([0, 1], [1, 2])]}):
         u("POST", "/medicines", {**MED, **bad}, 422)
     u("PUT", "/patient", {"age": 200}, 422)
     u("PUT", "/patient", {"sex": "Z"}, 422)

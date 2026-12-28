@@ -74,6 +74,7 @@ class Settings:
             env("SMTP_PASSWORD") or env("GMAIL_APP_PASSWORD") or env("GMAIL_PASSWORD") or ""
         )
         self.email_from = env("EMAIL_FROM") or self.smtp_user
+        self.email_from_name = " ".join(env("EMAIL_FROM_NAME", "").split()) or "Healix"
         # smtp, brevo, mailjet or gmail_script = really send (all but smtp use HTTPS, for hosts that block SMTP); file = write to dev_outbox/
         self.email_backend = env("EMAIL_BACKEND", "smtp" if self.production else "file")
         self.brevo_key = env("BREVO_API_KEY", "")
@@ -90,7 +91,7 @@ class Settings:
         self.email_dir = env("EMAIL_DIR", "dev_outbox")
 
         self.gemini_key = env("GEMINI_API_KEY", "")
-        self.gemini_model = env("GEMINI_MODEL", "gemini-3.6-flash")
+        self.gemini_model = env("GEMINI_MODEL", "gemini-3.8-flash")
         self.gemini_base_url = env("GEMINI_API_BASE_URL") or None
         self.openfda_url = env("OPENFDA_URL", "https://api.fda.gov/drug/label.json")
         self.gemini_timeout = _int("GEMINI_TIMEOUT_SECONDS", 30)
@@ -101,7 +102,9 @@ class Settings:
         self.wa_token = env("WHATSAPP_ACCESS_TOKEN", "")
         self.wa_phone_id = env("WHATSAPP_PHONE_NUMBER_ID", "")
         self.wa_app_secret = env("WHATSAPP_APP_SECRET", "")
-        self.wa_verify_token = env("WHATSAPP_WEBHOOK_VERIFY_TOKEN", "")
+        self.wa_business_id = env("WHATSAPP_BUSINESS_ACCOUNT_ID", "")
+        # The longer name is from earlier versions and still works.
+        self.wa_verify_token = env("WHATSAPP_VERIFY_TOKEN") or env("WHATSAPP_WEBHOOK_VERIFY_TOKEN") or ""
         self.wa_version = env("WHATSAPP_API_VERSION", "v27.0")
         self.wa_base_url = env("WHATSAPP_API_BASE_URL", "https://graph.facebook.com").rstrip("/")
         self.wa_reminder_template = env("WHATSAPP_REMINDER_TEMPLATE", "medication_reminder")

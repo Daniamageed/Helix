@@ -46,10 +46,40 @@ def test_brevo_email(monkeypatch):
     url, kw = calls[0]
     assert url == "https://api.brevo.com/v3/smtp/email" and kw["headers"] == {"api-key": "key"}
     assert kw["json"]["to"] == [{"email": "a@example.com"}] and kw["json"]["sender"]["email"] == "care@example.com"
-    assert "&lt;b&gt;<br>" in kw["json"]["htmlContent"]
+    assert "Open &lt;b&gt;</p>" in kw["json"]["htmlContent"] and "<b>" not in kw["json"]["htmlContent"]
+    assert kw["json"]["sender"]["name"] == "Healix"
     assert 'href="https://healix.test/x#token=a&amp;b=1"' in kw["json"]["htmlContent"]
     with pytest.raises(OSError):                                     # what the worker catches to try again
         mailer.send_now("a@example.com", "Hi", "x")
+
+
+def test_email_design_in_both_languages():
+    for language, side in (("en", 'dir="ltr"'), ("ar", 'dir="rtl"')):
+        for kind in mailer.TEXT:
+            subject, body = mailer.TEXT[kind][language]
+            page = mailer._html(subject, body.format(link="https://healix.test/x#token=a"))
+            assert f'lang="{language}" {side}' in page and f">{subject}</h1>" in page
+            assert 'href="https://healix.test/x#token=a"' in page and mailer._FOOTER[language] in page
+            assert "<img" not in page and "<script" not in page        # nothing that could track the reader
+
+
+def test_smtp_email_has_both_forms(monkeypatch):
+    cfg, sent = get_settings(), []
+
+    class Smtp:
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def login(self, *a): pass
+        def send_message(self, m): sent.append(m)
+    for k, v in {"email_backend": "smtp", "smtp_user": "u", "smtp_password": "p", "smtp_port": 465,
+                 "email_from": "care@example.com", "email_from_name": "عيادة"}.items():
+        monkeypatch.setattr(cfg, k, v)
+    monkeypatch.setattr(mailer.smtplib, "SMTP_SSL", Smtp)
+    mailer.send_now("a@example.com", "تذكير", "تذكير\n\nالموعد: 08:00")
+    m, = sent
+    assert m["From"].addresses[0].display_name == "عيادة" and m["From"].addresses[0].addr_spec == "care@example.com"
+    assert "08:00" in m.get_body(("plain",)).get_content() and 'dir="rtl"' in m.get_body(("html",)).get_content()
 
 
 def test_mailjet_email(monkeypatch):

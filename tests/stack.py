@@ -28,10 +28,10 @@ def environment(name, api_port, web_port, **extra):
             "JWT_SECRET": secrets.token_urlsafe(48), "FRONTEND_URL": f"http://localhost:{web_port}",
             "ALLOWED_ORIGINS": f"http://localhost:{web_port},http://127.0.0.1:{web_port}",
             "EMAIL_BACKEND": "file", "EMAIL_DIR": str(ROOT / "dev_outbox" / name),
-            "GEMINI_API_KEY": "mock", "GEMINI_MODEL": "gemini-3.6-flash", "GEMINI_API_BASE_URL": mock,
+            "GEMINI_API_KEY": "mock", "GEMINI_MODEL": "gemini-3.8-flash", "GEMINI_API_BASE_URL": mock,
             "OPENFDA_URL": f"{mock}/drug/label.json",
             "WHATSAPP_ACCESS_TOKEN": "mock", "WHATSAPP_PHONE_NUMBER_ID": "111222333",
-            "WHATSAPP_APP_SECRET": "mock-app-secret", "WHATSAPP_WEBHOOK_VERIFY_TOKEN": "mock-verify",
+            "WHATSAPP_APP_SECRET": "mock-app-secret", "WHATSAPP_VERIFY_TOKEN": "mock-verify", "WHATSAPP_BUSINESS_ACCOUNT_ID": "",
             "WHATSAPP_API_BASE_URL": mock, "MOCK_WEBHOOK_URL": f"http://127.0.0.1:{api_port}/api/webhooks/whatsapp",
             "OWNER_NOTIFY_EMAIL": "", "NTFY_TOPIC": "", "TELEGRAM_BOT_TOKEN": "", "DISABLE_IP_LIMITS": "true",
             "PYTHONUNBUFFERED": "1", **extra}

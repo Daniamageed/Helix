@@ -11,9 +11,10 @@ DB_NAME = f"healix_test_{os.environ.get('PYTEST_XDIST_WORKER', 'main')}"
 os.environ.update({
     "APP_ENV": "test", "DATABASE_URL": ADMIN_URL.rsplit("/", 1)[0] + "/" + DB_NAME,
     "JWT_SECRET": "test-secret-test-secret-test-secret-1234", "FRONTEND_URL": "http://localhost:3000",
-    "ALLOWED_ORIGINS": "http://localhost:3000", "EMAIL_BACKEND": "file", "GEMINI_API_KEY": "", "GEMINI_MODEL": "gemini-3.6-flash",
+    "ALLOWED_ORIGINS": "http://localhost:3000", "EMAIL_BACKEND": "file", "GEMINI_API_KEY": "", "GEMINI_MODEL": "gemini-3.8-flash",
     "WHATSAPP_ACCESS_TOKEN": "test-token", "WHATSAPP_PHONE_NUMBER_ID": "111222333", "WHATSAPP_APP_SECRET": "app-secret",
-    "WHATSAPP_WEBHOOK_VERIFY_TOKEN": "verify-me", "WHATSAPP_API_BASE_URL": "https://graph.invalid",
+    "WHATSAPP_VERIFY_TOKEN": "verify-me", "WHATSAPP_BUSINESS_ACCOUNT_ID": "",
+    "EMAIL_FROM_NAME": "", "WHATSAPP_API_BASE_URL": "https://graph.invalid",
     "OWNER_NOTIFY_EMAIL": "", "TELEGRAM_BOT_TOKEN": "", "TELEGRAM_CHAT_ID": "", "NTFY_TOPIC": "",
     "DISABLE_IP_LIMITS": "true", "DB_POOL_SIZE": "10", "GMAIL_USER": "", "GMAIL_PASSWORD": "", "GMAIL_APP_PASSWORD": "",
 })

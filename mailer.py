@@ -7,6 +7,7 @@ import re
 import smtplib
 import ssl
 from email.message import EmailMessage
+from email.utils import formataddr
 from pathlib import Path
 from uuid import uuid4
 
@@ -40,9 +41,41 @@ def queue(s, recipient, kind, language, link):
     s.add(EmailJob(recipient=recipient, subject=subject, body=body.format(link=link)))
 
 
-def _html(body):
-    text = re.sub(r"(https?://[^\s<]+)", r'<a href="\1">\1</a>', html.escape(body)).replace("\n", "<br>")
-    return f'<div dir="auto" style="font:16px/1.6 sans-serif">{text}</div>'
+_LINK = re.compile(r"(https?://[^\s<]+)")
+_FOOTER = {
+    "en": "Healix is a reminder service. It does not replace your doctor or pharmacist.",
+    "ar": "Healix خدمة تذكير، ولا تغني عن الطبيب أو الصيدلي.",
+}
+
+
+def _html(subject, body):
+    """The same words as the plain text. Styles are inline and nothing is loaded from the web, as mail apps require."""
+    arabic = bool(re.search(r"[\u0600-\u06FF]", subject))
+    parts = []
+    for line in body.split("\n"):
+        line = line.strip()
+        if not line or line == subject:         # the subject is already the heading
+            continue
+        safe = html.escape(line)
+        if _LINK.fullmatch(line):               # a link on its own line becomes a button, with the address below it
+            parts.append(f'<p style="margin:20px 0 8px"><a href="{safe}" style="display:inline-block;padding:12px 24px;'
+                         f'border-radius:8px;background:#345846;color:#ffffff;text-decoration:none;font-weight:bold">'
+                         f'{"فتح الرابط" if arabic else "Open the link"}</a></p>'
+                         f'<p dir="ltr" style="margin:0 0 16px;font-size:12px;word-break:break-all;color:#5b6b62">{safe}</p>')
+        else:
+            linked = _LINK.sub(r'<a href="\1" style="color:#345846">\1</a>', safe)
+            parts.append(f'<p style="margin:0 0 12px">{linked}</p>')
+    side = "right" if arabic else "left"
+    return (f'<!doctype html><html lang="{"ar" if arabic else "en"}" dir="{"rtl" if arabic else "ltr"}"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width"></head><body style="margin:0;background:#f5f8f5">'
+            '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">'
+            f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;'
+            f'border:1px solid #dfe7e1;border-radius:12px"><tr><td align="{side}" style="padding:28px;text-align:{side};'
+            'font:16px/1.7 Tahoma,Arial,sans-serif;color:#24352c">'
+            '<p style="margin:0 0 16px;font-weight:bold;color:#345846">Healix</p>'
+            f'<h1 style="margin:0 0 16px;font-size:21px;line-height:1.4">{html.escape(subject)}</h1>{"".join(parts)}'
+            f'<p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #dfe7e1;font-size:13px;color:#5b6b62">'
+            f'{_FOOTER["ar" if arabic else "en"]}</p></td></tr></table></td></tr></table></body></html>')
 
 
 def gmail_script_key():
@@ -55,20 +88,20 @@ def send_now(recipient, subject, body):
     cfg = get_settings()
     if cfg.email_backend == "brevo":
         requests.post("https://api.brevo.com/v3/smtp/email", timeout=15, headers={"api-key": cfg.brevo_key}, json={
-            "sender": {"name": "Healix", "email": cfg.email_from}, "to": [{"email": recipient}],
-            "subject": subject, "textContent": body, "htmlContent": _html(body)}).raise_for_status()
+            "sender": {"name": cfg.email_from_name, "email": cfg.email_from}, "to": [{"email": recipient}],
+            "subject": subject, "textContent": body, "htmlContent": _html(subject, body)}).raise_for_status()
         return
     if cfg.email_backend == "mailjet":
         # Tracking stays off: it would route the private sign-in links through Mailjet's own redirect
         requests.post("https://api.mailjet.com/v3.1/send", timeout=15, auth=(cfg.mailjet_key, cfg.mailjet_secret), json={
-            "Messages": [{"From": {"Name": "Healix", "Email": cfg.email_from}, "To": [{"Email": recipient}],
-                          "Subject": subject, "TextPart": body, "HTMLPart": _html(body),
+            "Messages": [{"From": {"Name": cfg.email_from_name, "Email": cfg.email_from}, "To": [{"Email": recipient}],
+                          "Subject": subject, "TextPart": body, "HTMLPart": _html(subject, body),
                           "TrackClicks": "disabled", "TrackOpens": "disabled"}]}).raise_for_status()
         return
     if cfg.email_backend == "gmail_script":
         # tools/gmail_sender.gs. Google answers 200 even when the script refuses, so read its reply.
         r = requests.post(cfg.gmail_script_url, timeout=30, json={
-            "secret": gmail_script_key(), "to": recipient, "subject": subject, "text": body, "html": _html(body)})
+            "secret": gmail_script_key(), "to": recipient, "subject": subject, "text": body, "html": _html(subject, body)})
         r.raise_for_status()
         try:
             sent = r.json().get("ok") is True
@@ -78,8 +111,10 @@ def send_now(recipient, subject, body):
             raise OSError("The Gmail script did not send the message")
         return
     msg = EmailMessage()
-    msg["Subject"], msg["From"], msg["To"] = subject, cfg.email_from or "healix@localhost", recipient
+    msg["Subject"], msg["To"] = subject, recipient
+    msg["From"] = formataddr((cfg.email_from_name, cfg.email_from or "healix@localhost"))
     msg.set_content(body, charset="utf-8")
+    msg.add_alternative(_html(subject, body), subtype="html", charset="utf-8")
     if cfg.email_backend == "file":
         folder = Path(cfg.email_dir)
         folder.mkdir(exist_ok=True)

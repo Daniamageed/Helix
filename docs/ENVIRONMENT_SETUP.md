@@ -48,7 +48,7 @@ npm --prefix frontend run dev
 ## إعداد Gemini
 
 1. أنشئ مفتاحًا من https://aistudio.google.com/apikey وضعه في `GEMINI_API_KEY`. يبقى في الخادم فقط.
-2. النموذج هو `GEMINI_MODEL=gemini-3.6-flash`. إذا أجاب نموذج غيره (تحوّل Google أحيانًا طلبات الإصدارات القديمة) يسجّل الخادم اسمه.
+2. النموذج هو `GEMINI_MODEL=gemini-3.8-flash` ([الاسم الرسمي](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash)). لا يبدّله الخادم بنموذج آخر عند العطل. إذا أجاب نموذج غيره (تحوّل Google أحيانًا طلبات الإصدارات القديمة) يسجّل الخادم اسمه.
 3. بيانات المفاتيح المجانية قد تستخدمها Google لتحسين منتجاتها. استخدم مفتاحًا مدفوعًا مع بيانات مرضى حقيقية.
 
 إذا تعطل Gemini أو تأخر أكثر من 30 ثانية (`GEMINI_TIMEOUT_SECONDS`) يجيب المساعد من المعلومات المحفوظة ويوضح ذلك.
@@ -56,7 +56,7 @@ npm --prefix frontend run dev
 ## إعداد واتساب (الواجهة الرسمية من Meta فقط)
 
 1. من https://developers.facebook.com أنشئ تطبيقًا من نوع Business وأضف WhatsApp.
-2. ضع في `.env`: ‏`WHATSAPP_PHONE_NUMBER_ID` و`WHATSAPP_ACCESS_TOKEN` (رمز دائم من System User) و`WHATSAPP_APP_SECRET`.
+2. ضع في `.env`: ‏`WHATSAPP_PHONE_NUMBER_ID` و`WHATSAPP_BUSINESS_ACCOUNT_ID` و`WHATSAPP_ACCESS_TOKEN` (رمز دائم من System User) و`WHATSAPP_APP_SECRET`.
 3. أنشئ القوالب وانتظر الموافقة عليها، بالإنجليزية (`en_US`) والعربية (`ar`):
 
    | الاسم | النوع | النص |
@@ -64,10 +64,30 @@ npm --prefix frontend run dev
    | `medication_reminder` | Utility | `It's time to take your {{1}}. Scheduled time: {{2}}. Please follow your prescribed instructions.` |
    | `healix_verification_code` | Authentication | قالب Meta الجاهز مع زر Copy code |
 
-4. اختر قيمة عشوائية لـ `WHATSAPP_WEBHOOK_VERIFY_TOKEN`، ثم سجّل في Meta العنوان `https://<نطاقك>/api/webhooks/whatsapp` واشترك في `messages`. يحتاج هذا إلى عنوان HTTPS عام؛ بدونه تُرسل الرسائل لكن لا تصل حالة التسليم ولا أوامر الإيقاف.
-5. أعد تشغيل الـ API والـ worker.
+4. اختر قيمة عشوائية لـ `WHATSAPP_VERIFY_TOKEN`، ثم سجّل في Meta العنوان `https://<نطاقك>/api/webhooks/whatsapp` واشترك في `messages`. يحتاج هذا إلى عنوان HTTPS عام؛ بدونه تُرسل الرسائل لكن لا تصل حالة التسليم ولا أوامر الإيقاف.
+5. افحص الإعداد. الأمر يقرأ من Meta فقط ولا يرسل أي رسالة، ويوضح ما ينقص (الرقم والقوالب والـ webhook):
+
+   ```powershell
+   .venv\Scripts\python whatsapp.py
+   ```
+
+6. أعد تشغيل الـ API والـ worker.
 
 لا تُرسل رسالة إلا بعد تأكيد الرقم وموافقة المستخدم. «sent» تعني أن Meta استلمت الرسالة، و«delivered» أنها وصلت. لا يمكن ضمان الوصول في الدقيقة نفسها. وإذا انقطع الاتصال أثناء الإرسال ولم يُعرف مصير الرسالة فلا يُعاد إرسالها، لأن تذكيرًا مكررًا قد يسبب جرعة مضاعفة.
+
+## إعداد البريد
+
+| `EMAIL_BACKEND` | ما يحتاجه |
+|---|---|
+| `file` (التطوير فقط) | لا شيء. الرسائل تُكتب في `dev_outbox/` |
+| `brevo` (المفضّل للنشر) | `BREVO_API_KEY`، `EMAIL_FROM` |
+| `mailjet` | `MAILJET_API_KEY`، `MAILJET_SECRET_KEY`، `EMAIL_FROM` |
+| `smtp` | `SMTP_HOST`، `SMTP_PORT`، `SMTP_USER`، `SMTP_PASSWORD` |
+| `gmail_script` (للعرض فقط) | `GMAIL_SCRIPT_URL`. الخطوات في [DEPLOYMENT.md](DEPLOYMENT.md) |
+
+`EMAIL_FROM_NAME` هو اسم المرسل (الافتراضي Healix)، وفي `gmail_script` يُكتب الاسم داخل السكربت نفسه. حالة كل رسالة حساب في جدول `email_jobs`، وحالة كل تذكير في `reminders` وتظهر للمستخدم في صفحة التذكيرات. تُعاد رسائل الحسابات 5 مرات بفواصل متزايدة.
+
+كل المتغيرات مشروحة في [.env.example](../.env.example).
 
 ## الاختبارات
 
@@ -115,7 +135,7 @@ python -m venv .venv-load
 
 ## قبل النشر للعموم
 
-خطوات Railway وVercel الجاهزة في [DEPLOY.md](DEPLOY.md). لأي استضافة أخرى:
+خطوات Railway وVercel الجاهزة في [DEPLOYMENT.md](DEPLOYMENT.md). لأي استضافة أخرى:
 
 - `APP_ENV=production` و`JWT_SECRET` جديد وكلمة مرور قوية لقاعدة البيانات و`EMAIL_BACKEND=smtp` (أو `brevo` أو `mailjet` أو `gmail_script`).
 - HTTPS أمام الواجهة والـ API على النطاق نفسه (`/api`).

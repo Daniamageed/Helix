@@ -1,6 +1,6 @@
 # واجهة Healix
 
-React وTypeScript وVite وTailwind. طريقة التشغيل في [دليل التشغيل](../docs/SETUP.md).
+React وTypeScript وVite وTailwind. طريقة التشغيل في [دليل التشغيل](../docs/ENVIRONMENT_SETUP.md).
 
 - **النصوص:** تُكتب بالإنجليزية داخل `t('...')` وترجمتها في `src/ar.ts`. الأمر `npm run check:i18n` يفشل إذا نقصت ترجمة.
 - **الجلسة:** رمز الدخول في الذاكرة فقط، ورمز التجديد في HttpOnly cookie لا تراه الصفحة (`src/api.ts`).

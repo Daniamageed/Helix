@@ -36,7 +36,7 @@ EMAIL_BACKEND=brevo
 BREVO_API_KEY=
 EMAIL_FROM=
 GEMINI_API_KEY=
-GEMINI_MODEL=gemini-3.6-flash
+GEMINI_MODEL=gemini-3.8-flash
 ```
 
    اترك `FRONTEND_URL` كما هو الآن، وسنغيّره في الخطوة 4.
@@ -51,7 +51,9 @@ SERVICE=worker
 
    لا تنشئ لها عنوانًا ولا Healthcheck.
 
-الجداول تُنشأ تلقائيًا عند التشغيل، وأسماء الأدوية تُنزَّل أول مرة.
+الجداول تُنشأ وتُحدَّث تلقائيًا عند كل تشغيل (`start.py` ينفّذ `alembic upgrade head` بقفل يمنع التداخل بين الخدمتين)، ولا يُحذف شيء من البيانات. وأسماء الأدوية تُنزَّل أول مرة. الـ API والـ worker لا يحفظان أي ملف، فلا تحتاج إلى Volume إلا لقاعدة البيانات، ويضيفه Railway بنفسه.
+
+Vercel يعيد النشر مع كل رفع إلى `main`. خدمتا Railway قد لا تفعلان ذلك، فأعد نشرهما يدويًا بعد كل تغيير في الخادم.
 
 ## 3. Vercel
 
@@ -87,7 +89,7 @@ SERVICE=worker
 
 ## 6. واتساب والجهاز المنزلي
 
-- **واتساب:** أضف متغيراته إلى الخدمتين (راجع [SETUP.md](SETUP.md))، وعنوان الـ webhook هو `https://<موقعك>/api/webhooks/whatsapp`.
+- **واتساب:** أضف متغيراته الخمسة إلى الخدمتين (راجع [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md))، وعنوان الـ webhook هو `https://<موقعك>/api/webhooks/whatsapp`.
 - **ESP32:** في `config.h` ضع `SERVER` بعنوان موقع Vercel، وضع في `ROOT_CA` شهادة الجذر للموقع.
 
 ## قبل استقبال مرضى حقيقيين
