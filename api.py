@@ -30,7 +30,9 @@ import chat_service
 import database as db
 import devices
 import doses
+import mailer
 import planner
+import push
 import whatsapp
 from config import get_settings
 from models import (CareLink, ChatMessage, Conversation, DoseEvent, Medicine, Notice, NotificationPreference,
@@ -146,6 +148,7 @@ async def unexpected(_request, exc):
 
 app.include_router(auth.router)
 app.include_router(devices.router)
+app.include_router(push.router)
 
 
 # ---------------------------------------------------------------- health
@@ -530,17 +533,19 @@ def _pref(s, user, lock=False):
     return s.scalar(q.with_for_update() if lock else q)
 
 
-def _pref_out(p):
+def _pref_out(s, p):
     return {"whatsapp_number": p.whatsapp_number, "whatsapp_verified": p.whatsapp_verified_at is not None,
             "whatsapp_consent_at": p.whatsapp_consent_at, "whatsapp_enabled": p.whatsapp_enabled,
-            "whatsapp_available": cfg.whatsapp_ready, "email_enabled": p.email_enabled,
+            "whatsapp_available": cfg.whatsapp_route is not None, "whatsapp_test": cfg.whatsapp_route == "test",
+            "whatsapp_replies": cfg.whatsapp_route == "meta", "email_enabled": p.email_enabled,
+            "push_browsers": push.count(s, p.user_id),
             "followup_minutes": p.followup_minutes, "code_pending": bool(p.otp_expires_at and p.otp_expires_at > db.utcnow())}
 
 
 @app.get("/api/notifications/settings")
 def notification_settings(user: CurrentUser = Depends(current_user)):
     with db.session() as s:
-        return _pref_out(_pref(s, user))
+        return _pref_out(s, _pref(s, user))
 
 
 @app.patch("/api/notifications/settings")
@@ -552,7 +557,28 @@ def update_notification_settings(body: NotificationSettingsIn, user: CurrentUser
         for key, value in body.model_dump(exclude_none=True).items():
             setattr(p, key, value)
         p.updated_at = db.utcnow()
-        return _pref_out(p)
+        return _pref_out(s, p)
+
+
+@app.post("/api/notifications/test")
+def test_message(user: CurrentUser = Depends(current_user)):
+    """A message right now on the ways that are on, so nobody has to wait for a dose to see that it works.
+    WhatsApp is left out: each of its messages is counted or paid for."""
+    hit(f"test-message:{user.id}", 6, 3600)
+    with db.session() as s:
+        email = _pref(s, user).email_enabled
+        if email:
+            mailer.queue(s, user.email, "test", user.language, cfg.frontend_url)
+    title, text = (("رسالة تجريبية من Healix", "الإشعارات تعمل على هذا الجهاز.") if user.language == "ar" else
+                   ("Healix test message", "Notifications work on this device."))
+    sent = push.notify(user.id, title, text, "test", 300)
+    if sent is None and not email:
+        raise HTTPException(409, "Turn on phone notifications or email first")
+    if sent and sent.outcome != "accepted":
+        log.warning("test notification %s: %s", sent.outcome, sent.code)
+        if not email:
+            raise HTTPException(502, "The notification could not be sent. Turn it off and on again.")
+    return {"push": bool(sent and sent.outcome == "accepted"), "email": email}
 
 
 @app.post("/api/notifications/whatsapp/start", status_code=202)
@@ -562,7 +588,7 @@ def whatsapp_start(body: PhoneIn, user: CurrentUser = Depends(current_user)):
         number = whatsapp.normalize_number(body.phone)
     except ValueError as e:
         raise HTTPException(422, str(e)) from None
-    if not cfg.whatsapp_ready:
+    if not cfg.whatsapp_route:
         raise HTTPException(503, "WhatsApp is not configured on this server yet")
     hit(f"otp:{user.id}", 5, 3600)
     hit(f"otp-number:{number}", 5, 3600)       # nobody can flood someone else's phone
@@ -572,6 +598,10 @@ def whatsapp_start(body: PhoneIn, user: CurrentUser = Depends(current_user)):
         p.otp_number, p.otp_hash, p.otp_attempts = number, hash_code(user.id, number, code), 0
         p.otp_expires_at = db.utcnow() + timedelta(minutes=10)
     result = whatsapp.send_code(number, user.language, code)
+    if result.code == "test_number_only":
+        raise HTTPException(409, "WhatsApp is in test mode and reaches only the phone that asked for the test key")
+    if result.code == "test_limit_reached":
+        raise HTTPException(409, "The 25 WhatsApp test messages are used up")
     if result.outcome in ("failed", "retry"):
         log.warning("WhatsApp code not sent: %s", result.code)
         raise HTTPException(502, "WhatsApp could not send the code. Check the number and try again.")
@@ -592,7 +622,7 @@ def whatsapp_verify(body: CodeIn, user: CurrentUser = Depends(current_user)):
             p.whatsapp_number, p.whatsapp_verified_at, p.whatsapp_consent_at = p.otp_number, now, now
             p.whatsapp_consent_version, p.whatsapp_enabled = whatsapp.CONSENT_VERSION, True
             p.otp_hash = p.otp_number = p.otp_expires_at = None
-        out = _pref_out(p)
+        out = _pref_out(s, p)
     if not ok:
         raise HTTPException(400, "The code is wrong or has expired")
     return out
@@ -606,7 +636,7 @@ def whatsapp_remove(user: CurrentUser = Depends(current_user)):
         p.whatsapp_enabled = False
         p.whatsapp_number = p.whatsapp_verified_at = p.whatsapp_consent_at = p.whatsapp_consent_version = None
         p.otp_hash = p.otp_number = p.otp_expires_at = None
-        return _pref_out(p)
+        return _pref_out(s, p)
 
 
 @app.get("/api/notifications/log")

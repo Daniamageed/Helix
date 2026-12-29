@@ -41,12 +41,12 @@ const DAY = [
 ]
 const STEPS = [
   ['Add your medicines', 'Copy the name, dose and times from your prescription.'],
-  ['Choose where reminders arrive', 'Confirm your WhatsApp number with a code, or use email.'],
+  ['Choose where reminders arrive', 'Turn on notifications or email with one tap.'],
   ['Confirm each dose', 'Your schedule, stock and history stay up to date by themselves.'],
 ]
 const TRUST = [
   ['Your account is yours alone', 'Every record is tied to its owner in the database, and every request is checked again on the server.'],
-  ['Nothing shared without a yes', 'WhatsApp messages, AI access to your health profile and doctor access each need your own permission, and each can be withdrawn.'],
+  ['Nothing shared without a yes', 'Messages, AI access to your health profile and doctor access each need your own permission, and each can be withdrawn.'],
   ['Passwords we cannot read', 'They are stored as Argon2 hashes. Changing yours signs out every other device.'],
   ['Leave whenever you want', 'Deleting your account deletes your medicines, history and conversations with it.'],
 ]
@@ -78,7 +78,7 @@ export default function Landing() {
         <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-20 pt-12 sm:px-8 sm:pt-16 lg:grid-cols-[1fr_1.15fr] lg:gap-14">
           <div>
             <h1 className="text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl rtl:leading-[1.35]">{t('Every medicine, at its time.')}</h1>
-            <p className="mt-5 max-w-lg text-lg text-ink-soft">{t('Healix sends a WhatsApp message when a dose is due and explains each medicine in plain Arabic or English.')}</p>
+            <p className="mt-5 max-w-lg text-lg text-ink-soft">{t('Healix reminds you on your phone when a dose is due and explains each medicine in plain Arabic or English.')}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link to={start} className="btn-primary !px-6 !text-base">{startLabel}</Link>
               <a href="#how" className="btn-secondary !px-6 !text-base">{t('See how it works')}</a>
@@ -118,14 +118,14 @@ export default function Landing() {
         <section id="whatsapp" className="bg-sage-deep py-16 text-white sm:py-24">
           <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-2">
             <div>
-              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{t('Reminders in the app you already open')}</h2>
-              <p className="mt-3 text-lg text-mist">{t('Healix uses the official WhatsApp Business Platform. Nothing to install, and messages come even when the website is closed.')}</p>
+              <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{t('Reminders that reach your phone')}</h2>
+              <p className="mt-3 text-lg text-mist">{t('A notification or an email, even when the website is closed. WhatsApp uses the official WhatsApp Business Platform, once the site has it connected.')}</p>
               <ul className="mt-6 space-y-3">
-                {['Only after you confirm your number and agree', 'Reply STOP and the messages end', 'Every message is logged, with its delivery status'].map((x) => (
+                {['Only the ways you turn on yourself', 'Turn any of them off whenever you like', 'Every message is logged, with its delivery status'].map((x) => (
                   <li key={x} className="flex gap-3"><Check size={20} className="mt-0.5 shrink-0 text-sage-light" aria-hidden="true" />{t(x)}</li>
                 ))}
               </ul>
-              <p className="mt-6 text-sm text-mist">{t('Delivery depends on WhatsApp and your connection, so a message can sometimes be late.')}</p>
+              <p className="mt-6 text-sm text-mist">{t('Delivery depends on your phone and your connection, so a message can sometimes be late.')}</p>
             </div>
             <div className="rounded-2xl bg-mist p-6 text-ink sm:p-10"><WhatsAppMessage className="max-w-xs" /></div>
           </div>

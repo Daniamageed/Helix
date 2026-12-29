@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { api } from '../api'
 import HomeDevice from '../components/HomeDevice'
 import NotificationToggle from '../components/NotificationToggle'
+import TestMessage from '../components/TestMessage'
 import { ErrorNote, Field, Loading, PageShell, Toggle, errorText } from '../components/ui'
 import { useLanguage } from '../i18n'
 import { useWhen } from '../lib/time'
@@ -12,9 +13,9 @@ const STATUS: Record<string, string> = {
   queued: 'Waiting to send', sending: 'Sending', sent: 'Accepted by the provider', delivered: 'Delivered', read: 'Read',
   failed: 'Not sent', expired: 'Too late to send', cancelled: 'No longer needed', unknown: 'Not confirmed',
 }
-const CHANNEL: Record<string, string> = { whatsapp: 'WhatsApp', email: 'Email', telegram: 'Telegram', ntfy: 'ntfy' }
+const CHANNEL: Record<string, string> = { push: 'Notification', whatsapp: 'WhatsApp', email: 'Email', telegram: 'Telegram', ntfy: 'ntfy' }
 
-function WhatsAppSetup({ onDone }: { onDone: (s: NotificationSettings) => void }) {
+function WhatsAppSetup({ replies, onDone }: { replies: boolean; onDone: (s: NotificationSettings) => void }) {
   const { t } = useLanguage()
   const [phone, setPhone] = useState('')
   const [consent, setConsent] = useState(false)
@@ -50,7 +51,8 @@ function WhatsAppSetup({ onDone }: { onDone: (s: NotificationSettings) => void }
           </Field>
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" required className="mt-1 size-5 shrink-0 accent-sage-deep" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span>{t('I agree to receive medicine reminders on this WhatsApp number. Messages include the medicine name and time. I can stop at any time here or by replying STOP.')}</span>
+            <span>{t(replies ? 'I agree to receive medicine reminders on this WhatsApp number. Messages include the medicine name and time. I can stop at any time here or by replying STOP.'
+              : 'I agree to receive medicine reminders on this WhatsApp number. Messages include the medicine name and time. I can stop at any time on this page.')}</span>
           </label>
         </>
       )}
@@ -101,13 +103,15 @@ export default function Notifications() {
             ) : (
               <>
                 <h2 className="font-semibold">{t('WhatsApp reminders')}</h2>
-                {s.whatsapp_available ? <WhatsAppSetup onDone={setSettings} /> : <p className="mt-1 text-ink-soft">{t('WhatsApp is not configured on this server yet')}. {t('Use email reminders for now.')}</p>}
+                {s.whatsapp_available ? <WhatsAppSetup replies={s.whatsapp_replies} onDone={setSettings} /> : <p className="mt-1 text-ink-soft">{t('WhatsApp is not configured on this server yet')}. {t('Use notifications or email for now.')}</p>}
               </>
             )}
+            {s.whatsapp_test && <p className="mt-4 text-sm text-amber">{t('Test mode: messages reach only the phone that asked for the test key, 25 in all. If they stop arriving, send any message to that WhatsApp chat first. Replying STOP does not work here, so use this page to stop.')}</p>}
           </section>
           <section className="panel space-y-5">
+            <NotificationToggle onChange={() => void save(api.notificationSettings())} />
             <Toggle label={t('Email reminders')} hint={t('Sent to your account email.')} checked={s.email_enabled} onChange={(v) => void save(api.updateNotifications({ email_enabled: v }))} />
-            <NotificationToggle />
+            {(s.push_browsers > 0 || s.email_enabled) && <TestMessage />}
             <div className="max-w-xs">
               <Field label={t('Remind me again if I have not answered')}>
                 <select className="input" value={s.followup_minutes} onChange={(e) => void save(api.updateNotifications({ followup_minutes: Number(e.target.value) }))}>
@@ -118,7 +122,7 @@ export default function Notifications() {
             </div>
           </section>
           <HomeDevice />
-          <p className="text-sm text-ink-soft">{t('Messages can arrive late if WhatsApp, your email provider or your phone is offline. Do not rely on them alone for critical medicines.')}</p>
+          <p className="text-sm text-ink-soft">{t('Messages can arrive late if your phone, your email provider or WhatsApp is offline. Do not rely on them alone for critical medicines.')}</p>
           <section>
             <h2 className="mb-3 mt-8 text-lg font-bold">{t('Recent reminders')}</h2>
             {log.length === 0 ? <p className="text-ink-soft">{t('No reminders sent yet.')}</p> : (
@@ -127,7 +131,7 @@ export default function Notifications() {
                   <li key={r.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-3 sm:px-5">
                     <span className="w-36 tabular-nums">{when(r.due_at)}</span>
                     <span className="flex-1 font-semibold" dir="auto">{r.name}</span>
-                    <span className="text-ink-soft">{CHANNEL[r.channel] === 'Email' ? t('Email') : CHANNEL[r.channel]}</span>
+                    <span className="text-ink-soft">{t(CHANNEL[r.channel] ?? r.channel)}</span>
                     <span className={r.status === 'failed' ? 'font-semibold text-clay' : ''}>{t(STATUS[r.status] ?? r.status)}{r.error_code && r.status === 'failed' ? ` (${r.error_code})` : ''}</span>
                   </li>
                 ))}

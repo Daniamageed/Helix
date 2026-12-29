@@ -111,10 +111,20 @@ class Settings:
         self.wa_otp_template = env("WHATSAPP_OTP_TEMPLATE", "healix_verification_code")
         self.wa_lang_en = env("WHATSAPP_TEMPLATE_LANG_EN", "en_US")
         self.wa_lang_ar = env("WHATSAPP_TEMPLATE_LANG_AR", "ar")
+        # 360dialog's free test key (an official WhatsApp partner): real messages, but only to the phone that asked
+        # for the key and 25 in all. Used only while the Cloud API above is not set up.
+        self.wa_test_key = env("D360_SANDBOX_KEY", "")
+        self.wa_test_number = env("D360_SANDBOX_NUMBER", "")
+        # ElevenLabs (an official WhatsApp partner) sends the same approved templates to every number. Its own window
+        # connects the WhatsApp account, so no Meta developer account is needed.
+        self.eleven_key = env("ELEVENLABS_API_KEY", "")
+        self.eleven_phone_id = env("ELEVENLABS_WHATSAPP_PHONE_NUMBER_ID", "")
+        self.eleven_agent_id = env("ELEVENLABS_AGENT_ID", "")
 
+        self.push_base_url = env("PUSH_API_BASE_URL", "").rstrip("/")
         # Stand-in servers for tests and load tests. Real data must only go to the real providers.
-        if self.production and (self.gemini_base_url or env("WHATSAPP_API_BASE_URL") or env("OPENFDA_URL")):
-            raise ConfigError("GEMINI_API_BASE_URL, WHATSAPP_API_BASE_URL and OPENFDA_URL are not allowed in production")
+        if self.production and (self.gemini_base_url or env("WHATSAPP_API_BASE_URL") or env("OPENFDA_URL") or self.push_base_url):
+            raise ConfigError("GEMINI_API_BASE_URL, WHATSAPP_API_BASE_URL, OPENFDA_URL and PUSH_API_BASE_URL are not allowed in production")
 
         self.grace_minutes = _int("DOSE_GRACE_MINUTES", 30)
         self.reminder_max_late_minutes = _int("REMINDER_MAX_LATE_MINUTES", 30)
@@ -131,8 +141,15 @@ class Settings:
             raise ConfigError("DISABLE_IP_LIMITS is not allowed in production")
 
     @property
-    def whatsapp_ready(self):
-        return bool(self.wa_token and self.wa_phone_id)
+    def whatsapp_route(self):
+        """Who carries WhatsApp messages: the first one below whose settings are complete, or None."""
+        if self.wa_token and self.wa_phone_id:
+            return "meta"
+        if self.eleven_key and self.eleven_phone_id and self.eleven_agent_id:
+            return "elevenlabs"
+        if self.wa_test_key and (self.wa_test_number or not self.production):   # a public site must name the number
+            return "test"
+        return None
 
 
 @lru_cache

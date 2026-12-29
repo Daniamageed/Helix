@@ -1,4 +1,4 @@
-"""Local stand-ins for Gemini, WhatsApp and openFDA. Used by tests/stack.py only; nothing leaves this machine.
+"""Local stand-ins for Gemini, WhatsApp, openFDA and the browsers' notification services. Used by tests/stack.py only; nothing leaves this machine.
 
 GET /_calls shows what was received. MOCK_AI_MS and MOCK_WA_MS set the pretend response time.
 """
@@ -21,12 +21,18 @@ WEBHOOK = os.environ.get("MOCK_WEBHOOK_URL", "")
 app = FastAPI()
 calls = {"gemini": 0, "whatsapp": 0}
 messages = deque(maxlen=200)
+pushes = deque(maxlen=200)
 http = httpx.AsyncClient(timeout=20)
 
 
 @app.get("/_calls")
 def seen():
-    return {**calls, "messages": list(messages)}
+    return {**calls, "messages": list(messages), "pushes": list(pushes)}
+
+
+@app.post("/fcm/send/{browser}", status_code=201)
+async def push(browser: str, request: Request):
+    pushes.append({"browser": browser, "ttl": request.headers.get("ttl"), "bytes": len(await request.body())})
 
 
 @app.get("/drug/label.json")

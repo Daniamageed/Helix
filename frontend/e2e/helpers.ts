@@ -9,6 +9,9 @@ const ORIGIN = { Origin: 'http://localhost:3010' }
 let counter = 0
 export const newEmail = () => `e2e.${Date.now()}.${process.pid}.${++counter}@example.com`
 
+export const mailsTo = (to: string) =>
+  readdirSync(OUTBOX).map((file) => readFileSync(join(OUTBOX, file), 'utf8').replace(/\r/g, '')).filter((text) => text.includes(`To: ${to}\n`))
+
 /** The worker writes emails to files in development. Returns the path of the link inside the newest match. */
 export async function emailLink(to: string, page: string): Promise<string> {
   let link = ''

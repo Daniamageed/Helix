@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
+import ReminderPrompt from '../components/ReminderPrompt'
 import { DoseTag, ErrorNote, Loading, PageShell, errorText } from '../components/ui'
 import { useLanguage } from '../i18n'
 import { useDay, useTime } from '../lib/time'
@@ -66,6 +67,7 @@ export default function PatientOverview() {
             <Link to="/patient/profile" className="btn-secondary">{t('Fill in health profile')}</Link>
           </div>
         </div>
+        <div className="mt-4"><ReminderPrompt /></div>
       </PageShell>
     )
   }
@@ -80,6 +82,7 @@ export default function PatientOverview() {
   return (
     <PageShell title={t('Today')} intro={day(now)}>
       <ErrorNote message={error} />
+      <ReminderPrompt />
       <section className="grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-[1.6fr_1fr_1fr]">
         <div className="bg-sage-deep p-5 text-white sm:p-6">
           <h2 className="text-sm text-mist">{t('Next dose')}</h2>

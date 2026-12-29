@@ -6,7 +6,7 @@ import SeverityChip from './SeverityChip'
 import { useLanguage } from '../i18n'
 import { useTime } from '../lib/time'
 import { ErrorNote, errorText } from './ui'
-import { showSystemNotification } from '../notifications'
+import { pushState, showSystemNotification } from '../notifications'
 
 type AudioCtor = typeof AudioContext
 
@@ -35,7 +35,7 @@ function beep(): void {
   }
 }
 
-// Shows due doses above any page while the site is open. WhatsApp and email reminders come from the server.
+// Shows due doses above any page while the site is open. Messages (notifications, email, WhatsApp) come from the server.
 export default function AlertCenter() {
   const { t } = useLanguage()
   const time = useTime()
@@ -67,7 +67,10 @@ export default function AlertCenter() {
       notified.current.add(key)
       const isDose = alert.kind === 'dose'
       const body = isDose ? t('Time to take {name} ({dose}).', { name: alert.name ?? '', dose: alert.dose ?? '' }) : alert.text
-      void showSystemNotification(t(isDose ? 'Medicine reminder' : alert.title), body, `healix-${key}`).catch(() => {
+      void (async () => {
+        if (isDose && (await pushState()) === 'on') return // the server notifies this device itself
+        await showSystemNotification(t(isDose ? 'Medicine reminder' : alert.title), body, `healix-${key}`)
+      })().catch(() => {
         notified.current.delete(key)
       })
     }

@@ -16,7 +16,7 @@ import database as db
 import mailer
 import planner
 from config import get_settings
-from models import NotificationPreference, OneTimeToken, RefreshSession, User
+from models import NotificationPreference, OneTimeToken, PushSubscription, RefreshSession, User
 from schemas import (AccountIn, EmailIn, LoginIn, PasswordChangeIn, PasswordIn, RegisterIn, ResetIn, TokenIn)
 from security import (CurrentUser, any_user, create_access_token, hash_password, hash_token, hit, hit_ip,
                       needs_rehash, new_token, verify_password)
@@ -79,6 +79,8 @@ def _end_all_sessions(s, user):
     user.token_version += 1            # also invalidates access tokens already issued
     s.execute(update(RefreshSession).where(RefreshSession.user_id == user.id, RefreshSession.revoked_at.is_(None))
               .values(revoked_at=func.now()))
+    # A stranger's browser must not keep receiving medicine names. The owner's own connects again by itself.
+    s.execute(delete(PushSubscription).where(PushSubscription.user_id == user.id))
 
 
 @router.post("/register", status_code=202)

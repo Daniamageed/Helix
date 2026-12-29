@@ -14,7 +14,8 @@ os.environ.update({
     "ALLOWED_ORIGINS": "http://localhost:3000", "EMAIL_BACKEND": "file", "GEMINI_API_KEY": "", "GEMINI_MODEL": "gemini-3.8-flash",
     "WHATSAPP_ACCESS_TOKEN": "test-token", "WHATSAPP_PHONE_NUMBER_ID": "111222333", "WHATSAPP_APP_SECRET": "app-secret",
     "WHATSAPP_VERIFY_TOKEN": "verify-me", "WHATSAPP_BUSINESS_ACCOUNT_ID": "",
-    "EMAIL_FROM_NAME": "", "WHATSAPP_API_BASE_URL": "https://graph.invalid",
+    "EMAIL_FROM_NAME": "", "WHATSAPP_API_BASE_URL": "https://graph.invalid", "D360_SANDBOX_KEY": "", "D360_SANDBOX_NUMBER": "",
+    "ELEVENLABS_API_KEY": "", "ELEVENLABS_WHATSAPP_PHONE_NUMBER_ID": "", "ELEVENLABS_AGENT_ID": "",
     "OWNER_NOTIFY_EMAIL": "", "TELEGRAM_BOT_TOKEN": "", "TELEGRAM_CHAT_ID": "", "NTFY_TOPIC": "",
     "DISABLE_IP_LIMITS": "true", "DB_POOL_SIZE": "10", "GMAIL_USER": "", "GMAIL_PASSWORD": "", "GMAIL_APP_PASSWORD": "",
 })

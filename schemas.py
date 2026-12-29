@@ -186,6 +186,20 @@ class NotificationSettingsIn(In):
     followup_minutes: Literal[0, 10, 15, 20, 25] | None = None
 
 
+class PushKeysIn(In):
+    p256dh: Str(100, 80)
+    auth: Str(40, 20)
+
+
+class PushIn(In):
+    endpoint: Str(1500, 20)
+    keys: PushKeysIn
+
+
+class PushEndpointIn(In):
+    endpoint: Str(1500, 20)
+
+
 class CareLinkIn(In):
     email: Email
 

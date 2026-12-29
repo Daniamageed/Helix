@@ -11,7 +11,7 @@ const SECTIONS: [string, string[]][] = [
     'Your medicines: name, dose, instructions, times and the number left, plus each dose you took, missed or skipped.',
     'Your health profile, if you fill it in: age, sex, weight, conditions, allergies and other medicines.',
     'Your conversations with the assistant, and the explanations it wrote about your medicines.',
-    'Your reminder settings, a log of the reminders sent, your WhatsApp number if you add one, and any home device you connect.',
+    'Your reminder settings, a log of the reminders sent, the address your browser gives us if you turn on notifications, your WhatsApp number if you add one, and any home device you connect.',
     'Technical records that protect accounts: IP addresses used to limit repeated attempts, and the browser type of each sign-in.',
   ]],
   ['How we use it', [
@@ -28,7 +28,8 @@ const SECTIONS: [string, string[]][] = [
   ['Who else receives information', [
     'Vercel and Railway host the website, the server and the database.',
     'Our email service receives your address and the content of the message. Email reminders include the name and dose of the medicine.',
-    'If you turn on WhatsApp, Meta receives your number, the name of the medicine and the time of the dose.',
+    'If you turn on notifications, the maker of your browser (Google, Apple, Mozilla or Microsoft) delivers them. The text is encrypted on the way, so it cannot read the name of the medicine, but the name shows on your screen.',
+    'If you turn on WhatsApp, Meta receives your number, the name of the medicine and the time of the dose. So does ElevenLabs, when the site sends through it.',
     'openFDA, a US government database, receives the name of a medicine when we look up its label. It is not told who asked.',
     'These companies may process information outside your country.',
   ]],
@@ -44,7 +45,7 @@ const SECTIONS: [string, string[]][] = [
     "Messages already sent, and copies held by the companies above, follow those companies' own rules.",
   ]],
   ['Cookies', [
-    'One cookie keeps you signed in, and your browser remembers your language. There are no other cookies.',
+    'One cookie keeps you signed in. Your browser also remembers your language and whether notifications are on. There are no other cookies.',
   ]],
   ['Security', [
     'Connections are encrypted and every request is checked against its owner. No website can promise perfect security, so choose a password you use nowhere else.',
@@ -63,7 +64,7 @@ export default function Privacy() {
       </header>
       <main className="mx-auto max-w-3xl px-5 pb-20 pt-8 sm:px-8">
         <h1 className="text-4xl font-bold tracking-tight rtl:leading-[1.35]">{t('Privacy policy')}</h1>
-        <p className="mt-2 text-sm text-ink-soft">{t('Last updated: 28 December 2026')}</p>
+        <p className="mt-2 text-sm text-ink-soft">{t('Last updated: 29 December 2026')}</p>
         <p className="mt-6 text-lg">{t('Healix is a personal project, not a company or a medical service. This page explains what it stores, why, and who else receives it.')}</p>
         {SECTIONS.map(([title, points]) => (
           <section key={title} className="mt-10">

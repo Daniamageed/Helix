@@ -21,7 +21,7 @@
 كثير من المرضى، وخصوصًا كبار السن، ينسون موعد الدواء أو يأخذون الجرعة مرتين أو لا يعرفون لماذا وُصف لهم. يجمع Healix الحل في مكان واحد:
 
 1. **يضيف المريض أدويته** كما كتبها الطبيب: الاسم والجرعة والأوقات.
-2. **يصله التذكير في الموعد** على الموقع أو البريد أو واتساب، أو برنين جهاز منزلي فيه شاشة.
+2. **يصله التذكير في الموعد** إشعارًا على هاتفه أو بالبريد أو واتساب، أو برنين جهاز منزلي فيه شاشة.
 3. **يؤكد الجرعة بضغطة**، فيُسجَّل أخذها وتنقص الكمية المتبقية.
 4. **يتابع الطبيب التزامه** إذا وافق المريض، ويستطيع المريض إلغاء الموافقة في أي وقت.
 
@@ -30,7 +30,7 @@
 | الميزة | ماذا تقدم |
 |---|---|
 | مواعيد مرنة | عدة مرات يوميًا، أو أيام محددة من الأسبوع، أو كل عدة أيام |
-| تذكيرات متعددة | إشعار المتصفح والبريد وواتساب (الواجهة الرسمية من Meta) |
+| تذكيرات متعددة | إشعار على الهاتف أو الحاسوب حتى والموقع مغلق، والبريد، وواتساب (الواجهة الرسمية فقط)، وزر يرسل رسالة تجريبية فورًا |
 | جهاز منزلي | لوحة ESP32 مع شاشة وبازر وزر، وترن للجرعات القريبة حتى لو انقطع الإنترنت |
 | مساعد ذكي | يشرح الدواء وفائدته وتحذيراته بالعربية أو الإنجليزية باستخدام Gemini |
 | متابعة المخزون | تنبيه قبل أن تنتهي العلبة |
@@ -59,7 +59,7 @@ flowchart LR
     Worker["Worker"] --> DB
     API --> AI["Gemini"]
     Worker --> AI
-    Worker --> Msg["WhatsApp / Email"]
+    Worker --> Msg["Phone notifications / Email / WhatsApp"]
 ```
 
 <div dir="rtl">
@@ -121,9 +121,10 @@ npm --prefix frontend run dev
 
 ## حالة المشروع
 
-- الموقع والخادم منشوران ويعملان محليًا أيضًا، وتغطيهما 109 اختبارات للخادم و18 اختبارًا في متصفح حقيقي.
+- الموقع والخادم منشوران ويعملان محليًا أيضًا، وتغطيهما 129 اختبارًا للخادم و20 اختبارًا في متصفح حقيقي.
 - كود الجهاز المنزلي مكتوب ولم يُجرَّب بعد على لوحة حقيقية.
-- واتساب جاهز في الكود، ويحتاج حساب Meta Business ليرسل رسائل فعلية.
+- إشعارات الهاتف والبريد تصل إلى أي مستخدم يفعّلها، بدون حساب إضافي. على الآيفون يجب أولًا إضافة الموقع إلى الشاشة الرئيسية.
+- واتساب جاهز في الكود، ويحتاج رقم أعمال رسميًا وقوالب توافق عليها Meta ليصل إلى كل المستخدمين، مباشرة من Meta أو عن طريق ElevenLabs. وللتجربة يعمل بمفتاح مجاني من 360dialog يرسل إلى رقم واحد.
 
 ## تنبيه طبي
 
@@ -133,4 +134,4 @@ Healix أداة تذكير ومعلومات عامة، وليس جهازًا ط�
 
 ---
 
-**In English:** Healix is a bilingual (Arabic and English) medicine reminder. Patients add their prescriptions, get reminders on the website, by email, on WhatsApp or from an ESP32 home alarm, and confirm each dose with one tap. An AI assistant explains each medicine in plain words, and doctors can follow adherence with the patient's consent. It is not a medical device.
+**In English:** Healix is a bilingual (Arabic and English) medicine reminder. Patients add their prescriptions, get reminders as phone notifications, by email, on WhatsApp or from an ESP32 home alarm, and confirm each dose with one tap. An AI assistant explains each medicine in plain words, and doctors can follow adherence with the patient's consent. It is not a medical device.

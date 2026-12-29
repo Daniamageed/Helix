@@ -94,8 +94,12 @@ The answer carries `reply`, `topic`, `interaction_risk`, `source`, `references`,
 
 | Method | Path | Notes |
 |---|---|---|
-| GET, PATCH | `/notifications/settings` | `email_enabled`, `whatsapp_enabled`, `followup_minutes` (0, 10, 15, 20 or 25). The channels are independent |
-| POST | `/notifications/whatsapp/start` | `{"phone", "consent": true}`. Sends a code |
+| GET, PATCH | `/notifications/settings` | `email_enabled`, `whatsapp_enabled`, `followup_minutes` (0, 10, 15, 20 or 25). The channels are independent. `push_browsers` is the number of browsers that receive notifications. `whatsapp_replies` is false when a partner carries the messages: replying STOP does not reach Healix then |
+| POST | `/notifications/test` | Sends a message now to this person's browsers and, when it is on, their email. Answers `{"push", "email"}`. 6 an hour. 409 when both are off, 502 when no browser took it |
+| GET | `/push` | `{"key"}`, the public key a browser needs to subscribe |
+| POST | `/push/subscribe` | What the browser returns: `{"endpoint", "keys": {"p256dh", "auth"}}`. The browser then belongs to this person only. The newest 5 are kept. 422 for an address that is not Google, Apple, Mozilla or Microsoft |
+| POST | `/push/unsubscribe` | `{"endpoint"}` |
+| POST | `/notifications/whatsapp/start` | `{"phone", "consent": true}`. Sends a code. 409 in test mode for any phone but the one that owns the test key, or when its 25 messages are used up |
 | POST | `/notifications/whatsapp/verify` | `{"code"}` |
 | DELETE | `/notifications/whatsapp` | Withdraws consent and forgets the number |
 | GET | `/notifications/log?limit=30&before=<id>` | Delivery state of each reminder |

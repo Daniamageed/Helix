@@ -175,7 +175,8 @@ def main():
         signal.signal(sig, lambda *_: stop.set())
     threads = start(stop)
     log.info("worker %s started (email: %s, WhatsApp: %s, AI: %s)", WORKER_ID, cfg.email_backend,
-             "configured" if cfg.whatsapp_ready else "not configured", "configured" if cfg.gemini_key else "not configured")
+             cfg.whatsapp_route or "not configured",
+             "configured" if cfg.gemini_key else "not configured")
     while not stop.is_set():
         time.sleep(0.5)
     log.info("stopping")

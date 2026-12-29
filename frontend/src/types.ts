@@ -131,6 +131,9 @@ export interface NotificationSettings {
   whatsapp_consent_at: string | null
   whatsapp_enabled: boolean
   whatsapp_available: boolean
+  whatsapp_test: boolean
+  whatsapp_replies: boolean
+  push_browsers: number
   email_enabled: boolean
   followup_minutes: number
   code_pending: boolean

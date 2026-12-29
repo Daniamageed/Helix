@@ -329,6 +329,17 @@ class Device(Base):
     created_at = _created()
 
 
+class PushSubscription(Base):
+    """A browser that receives notifications. Its address works like a password, so no answer ever contains it."""
+    __tablename__ = "push_subscriptions"
+    id = _pk()
+    user_id = _user_fk(index=True)
+    endpoint = mapped_column(Text, nullable=False, unique=True)
+    p256dh = mapped_column(String(100), nullable=False)
+    auth = mapped_column(String(40), nullable=False)
+    created_at = _created()
+
+
 class EmailJob(Base):
     __tablename__ = "email_jobs"
     id = _pk()

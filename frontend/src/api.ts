@@ -148,6 +148,10 @@ export const api = {
   startWhatsApp: (phone: string) => post<{ number: string }>('/notifications/whatsapp/start', { phone, consent: true }),
   verifyWhatsApp: (code: string) => post<NotificationSettings>('/notifications/whatsapp/verify', { code }),
   removeWhatsApp: () => request<NotificationSettings>('DELETE', '/notifications/whatsapp'),
+  pushKey: () => get<{ key: string }>('/push'),
+  pushSubscribe: (body: PushSubscriptionJSON) => post<{ ok: boolean }>('/push/subscribe', body),
+  pushUnsubscribe: (endpoint: string) => post<{ ok: boolean }>('/push/unsubscribe', { endpoint }),
+  testMessage: () => post<{ push: boolean; email: boolean }>('/notifications/test'),
   notificationLog: () => get<Page<NotificationLogRow>>('/notifications/log?limit=20'),
 
   devices: () => get<Device[]>('/devices'),

@@ -20,9 +20,10 @@ from sqlalchemy.dialects.postgresql import insert
 import database as db
 import mailer
 import notifier
+import push
 import whatsapp
 from config import get_settings
-from models import DoseEvent, Medicine, NotificationPreference, Reminder, User
+from models import DoseEvent, Medicine, NotificationPreference, PushSubscription, Reminder, User
 
 log = logging.getLogger("healix.reminders")
 MAX_ATTEMPTS = 5
@@ -39,18 +40,21 @@ def enqueue_due(s, now=None, limit=500):
     moment = func.coalesce(DoseEvent.snoozed_until, DoseEvent.due_at)
     first = (DoseEvent.enqueued_at.is_(None)) & (moment <= now)
     follow = DoseEvent.followup_at <= now
+    has_push = select(PushSubscription.id).where(PushSubscription.user_id == DoseEvent.user_id).exists()
     rows = s.execute(
-        select(DoseEvent, User.email, NotificationPreference)
+        select(DoseEvent, User.email, NotificationPreference, has_push)
         .join(User, User.id == DoseEvent.user_id)
         .outerjoin(NotificationPreference, NotificationPreference.user_id == DoseEvent.user_id)
         .where(DoseEvent.status == "pending", DoseEvent.due_at <= now, first | follow, User.is_active)
         .order_by(DoseEvent.due_at).limit(limit).with_for_update(of=DoseEvent, skip_locked=True)).all()
     queue = []
-    for event, email, pref in rows:
+    for event, email, pref, on_phone in rows:
         kind = "due" if event.enqueued_at is None else "followup"
         when = (event.snoozed_until or event.due_at) if kind == "due" else event.followup_at
         late = _too_late(when, now)
         channels = notifier.owner_channels(email)
+        if on_phone:
+            channels.append("push")
         if pref and pref.whatsapp_enabled:
             channels.append("whatsapp")
         if pref and pref.email_enabled:
@@ -115,6 +119,12 @@ def deliver(reminder_id):
     due = event.due_at.astimezone(ZoneInfo(user.timezone)).strftime("%I:%M %p")
     if reminder.channel == "whatsapp":
         result = whatsapp.send_reminder(pref.whatsapp_number, user.language, name, due, reminder.id)
+    elif reminder.channel == "push":
+        # The service drops it when the phone stays offline for longer than a late reminder is still useful.
+        result = push.notify(user.id, f"حان وقت {name}" if user.language == "ar" else f"Time for {name}", f"{dose} · {due}",
+                             f"dose-{event.id}", get_settings().reminder_max_late_minutes * 60)
+        if result is None:                   # switched off since
+            return _finish(reminder_id, status="cancelled")
     else:
         result = _send_simple(reminder.channel, user, name, dose, due)
 

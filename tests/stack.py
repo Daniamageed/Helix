@@ -32,7 +32,9 @@ def environment(name, api_port, web_port, **extra):
             "OPENFDA_URL": f"{mock}/drug/label.json",
             "WHATSAPP_ACCESS_TOKEN": "mock", "WHATSAPP_PHONE_NUMBER_ID": "111222333",
             "WHATSAPP_APP_SECRET": "mock-app-secret", "WHATSAPP_VERIFY_TOKEN": "mock-verify", "WHATSAPP_BUSINESS_ACCOUNT_ID": "",
-            "WHATSAPP_API_BASE_URL": mock, "MOCK_WEBHOOK_URL": f"http://127.0.0.1:{api_port}/api/webhooks/whatsapp",
+            "PUSH_API_BASE_URL": mock, "WHATSAPP_API_BASE_URL": mock, "MOCK_WEBHOOK_URL": f"http://127.0.0.1:{api_port}/api/webhooks/whatsapp",
+            "D360_SANDBOX_KEY": "", "D360_SANDBOX_NUMBER": "",
+            "ELEVENLABS_API_KEY": "", "ELEVENLABS_WHATSAPP_PHONE_NUMBER_ID": "", "ELEVENLABS_AGENT_ID": "",
             "OWNER_NOTIFY_EMAIL": "", "NTFY_TOPIC": "", "TELEGRAM_BOT_TOKEN": "", "DISABLE_IP_LIMITS": "true",
             "PYTHONUNBUFFERED": "1", **extra}
 

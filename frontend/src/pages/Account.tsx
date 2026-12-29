@@ -4,6 +4,7 @@ import { api } from '../api'
 import { useAuth } from '../auth'
 import { ErrorNote, Field, PageShell, SavedNote, errorText, PasswordInput } from '../components/ui'
 import { useLanguage } from '../i18n'
+import { syncPush, turnOffPush } from '../notifications'
 
 function useForm(action: () => Promise<void>) {
   const [state, setState] = useState({ busy: false, saved: false, error: '' })
@@ -31,13 +32,16 @@ export default function Account() {
 
   const details = useForm(async () => setUser(await api.updateAccount({ full_name: name, timezone: zone })))
   const password = useForm(async () => {
-    setUser(await api.changePassword(current, next))
+    const changed = await api.changePassword(current, next)
+    setUser(changed)
+    await syncPush(changed.id).catch(() => undefined) // the change disconnected every browser, this one too
     setCurrent('')
     setNext('')
   })
   const removal = useForm(async () => {
     if (!window.confirm(t('Permanently delete your account and all your health data? This cannot be undone.'))) return
     await api.deleteAccount(confirmPassword)
+    await turnOffPush().catch(() => undefined)
     setUser(null)
   })
 

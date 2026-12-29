@@ -27,6 +27,7 @@ test('the privacy page can be opened and left', async ({ page }) => {
 for (const language of ['en', 'ar']) {
   for (const [size, [width, height]] of Object.entries(SIZES)) {
     test(`pages fit: ${size}, ${language}`, async ({ page, request }) => {
+      test.setTimeout(120_000) // it opens 11 pages
       const problems: string[] = []
       page.on('pageerror', (e) => problems.push(e.message))
       page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('401')) problems.push(m.text()) })

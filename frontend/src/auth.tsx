@@ -4,6 +4,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { api, restoreSession, setSignedOutHandler } from './api'
 import { Loading } from './components/ui'
 import { useLanguage } from './i18n'
+import { syncPush, turnOffPush } from './notifications'
 import VerifyNotice from './pages/VerifyNotice'
 import type { Role, User } from './types'
 
@@ -30,6 +31,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setReady(true))
   }, [])
 
+  const verifiedId = user?.email_verified ? user.id : null
+  useEffect(() => {
+    if (verifiedId !== null) void syncPush(verifiedId).catch(() => undefined)
+  }, [verifiedId])
+
   const login = useCallback(
     async (email: string, password: string) => {
       const next = await api.login(email, password)
@@ -40,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [setLanguage],
   )
   const logout = useCallback(async () => {
+    await turnOffPush().catch(() => undefined) // the next person on this device must not see the reminders
     await api.logout()
     setUser(null)
   }, [])

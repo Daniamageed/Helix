@@ -29,6 +29,10 @@ TEXT = {
         "en": ("Reset your Healix password", "Open this link to choose a new password:\n{link}\n\nThe link works once, for 30 minutes. If you did not ask for this, ignore this email."),
         "ar": ("إعادة تعيين كلمة مرور Healix", "افتح هذا الرابط لاختيار كلمة مرور جديدة:\n{link}\n\nالرابط صالح لمرة واحدة ولمدة 30 دقيقة. إذا لم تطلب ذلك، فتجاهل هذه الرسالة."),
     },
+    "test": {
+        "en": ("Healix test message", "Email reminders work. At the time of each dose you will get a message like this one, with the medicine and its amount.\n\nOpen Healix:\n{link}"),
+        "ar": ("رسالة تجريبية من Healix", "تذكيرات البريد تعمل. عند موعد كل جرعة ستصلك رسالة مثل هذه فيها اسم الدواء وكميته.\n\nافتح Healix:\n{link}"),
+    },
     "changed": {
         "en": ("Your Healix password was changed", "Your password was changed and all other sessions were signed out.\n\nIf this was not you, reset it now: {link}"),
         "ar": ("تم تغيير كلمة مرور Healix", "تم تغيير كلمة المرور وتسجيل الخروج من كل الجلسات الأخرى.\n\nإذا لم تكن أنت، فأعد تعيينها الآن: {link}"),
